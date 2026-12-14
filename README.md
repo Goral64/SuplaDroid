@@ -1,0 +1,111 @@
+# SuplaDroid
+
+[English version](README.en.md)
+
+Własny serwer SUPLA (Cloud, supla-server i baza danych) na starym telefonie z Androidem. Bez roota, bez
+Dockera, bez kupowania Raspberry Pi. Telefon leży w szufladzie, więc niech się przyda.
+
+**To wersja testowa.** Działa w Termuksie i wymaga wklejenia kilku poleceń. Docelowo ma być zwykła
+aplikacja do zainstalowania z pliku APK, ale zanim do tego dojdzie, chcę sprawdzić, jak to chodzi na
+różnych telefonach. Dlatego szukam chętnych do testów.
+
+## Co jest w środku
+
+- SUPLA Cloud (oficjalne wydanie, pobierane przy instalacji z GitHuba SUPLA),
+- supla-server i supla-scheduler z [supla-core](https://github.com/SUPLA/supla-core), skompilowane pod
+  Androida,
+- MariaDB 11.8, PHP, nginx z repozytorium Termuksa.
+
+Na telefonie działa to tak samo jak instalacja z
+[supla-docker](https://github.com/SUPLA/supla-docker): logujesz się do Clouda przez przeglądarkę, dodajesz
+urządzenia, w aplikacji SUPLA wpisujesz adres swojego serwera.
+
+## Wymagania
+
+- Android 7 lub nowszy, procesor 64-bitowy ARM (arm64-v8a). Telefony 32-bitowe odpadają, SUPLA też już
+  ich nie wspiera.
+- Co najmniej 2 GB RAM. Sam serwer zajmuje około 300 MB.
+- Około 2 GB wolnego miejsca (sam Termux z serwerem zajmuje około 1,5 GB).
+- Wi-Fi w tej samej sieci co urządzenia SUPLA. Najlepiej ustaw w routerze stały adres IP dla telefonu.
+- Ładowarka. Telefon ma działać cały czas.
+
+Sprawdzone na Galaxy A5 2017 (Android 8, 3 GB RAM) i Galaxy A50 (Android 11, 4 GB RAM).
+
+## Instalacja
+
+1. Zainstaluj **Termux** z [GitHuba](https://github.com/termux/termux-app/releases) (plik
+   `termux-app_..._arm64-v8a.apk`) albo z F-Droid. Wersja ze Sklepu Play nie nadaje się.
+2. W ustawieniach Androida wyłącz optymalizację baterii dla Termuksa (Aplikacje → Termux → Bateria → bez
+   ograniczeń). Inaczej telefon uśpi serwer.
+3. Otwórz Termux i wklej:
+
+   ```
+   curl -fsSL https://github.com/Goral64/SuplaDroid/releases/latest/download/install.sh | bash
+   ```
+
+   Instalator ściągnie paczki, zapyta o e-mail i hasło do konta SUPLA i uruchomi wszystko. Trwa to 5–10
+   minut, zależnie od telefonu i internetu.
+4. Na końcu zobaczysz adres Clouda, np. `http://192.168.1.50:8080`. Otwórz go w przeglądarce na komputerze
+   i zaloguj się.
+
+Jeśli w Termuksie masz już własną bazę MariaDB z danymi, instalator przerwie pracę i nic nie zmieni.
+SuplaDroid potrzebuje MariaDB 11.8, bo z wersją 13 z Termuksa nie działają migracje Clouda.
+
+## Urządzenia i aplikacja
+
+- W urządzeniu (np. GUI-Generic) jako serwer wpisz adres IP telefonu i e-mail konta. Serwer ma
+  samopodpisany certyfikat, więc jeśli urządzenie sprawdza certyfikat serwera, trzeba to wyłączyć.
+- Rejestracja nowych urządzeń jest włączona przez 7 dni od założenia konta. Potem włączasz ją w Cloudzie
+  jak zwykle.
+- W aplikacji SUPLA: ustawienia konta → zaawansowane → adres serwera = adres IP telefonu.
+
+## Sterowanie
+
+W Termuksie:
+
+```
+suplad status      # co działa
+suplad info        # adresy i konto
+suplad stop        # zatrzymaj
+suplad start       # uruchom
+suplad logs        # ostatnie wpisy z logu supla-server
+suplad boot        # uruchamiaj po restarcie telefonu (potrzebna aplikacja Termux:Boot)
+suplad uninstall   # usuń bazę i ustawienia
+```
+
+Termux musi zostać uruchomiony (w powiadomieniach widać „Termux”). Usługi pilnuje mały nadzorca: jeśli
+coś padnie, podnosi to w ciągu minuty. Gdy telefon dostanie inny adres IP, SuplaDroid sam poprawia
+ustawienia, ale urządzenia i aplikację trzeba wtedy przestawić ręcznie, więc lepiej mieć stały adres.
+
+## Ograniczenia
+
+- Cloud działa po HTTP (bez szyfrowania) i tylko w sieci lokalnej. Nie wystawiaj go do internetu.
+- Nie ma jeszcze kopii zapasowych ani aktualizacji jednym poleceniem.
+- Brak MQTT, powiadomień e-mail i integracji z Google/Alexa (wymagają usług SUPLA i dostępu z zewnątrz).
+- Na razie to zabawa dla chętnych. Nie opieraj na tym ważnych rzeczy w domu.
+
+## Testy i uwagi
+
+Najbardziej przydadzą mi się informacje:
+
+- jaki telefon, który Android, ile RAM,
+- czy instalacja przeszła, a jeśli nie, na czym stanęła (wynik `suplad logs` i `suplad status`),
+- czy serwer działa po kilku dniach, czy Android go nie ubija, jak z temperaturą i baterią.
+
+Zgłoszenia przez [Issues](https://github.com/Goral64/SuplaDroid/issues) albo w wątku na forum SUPLA.
+
+## Budowanie paczek
+
+Paczki `.deb` buduję w Dockerze narzędziami [termux-packages](https://github.com/termux/termux-packages):
+
+```
+scripts/build-packages.sh
+```
+
+Przepisy są w `packages/`: MariaDB 11.8, libpqxx, supla-core (z kilkoma małymi łatkami pod Androida)
+i sama paczka `supladroid` ze skryptem `suplad`.
+
+## Licencja
+
+GPL-3.0, patrz [LICENSE](LICENSE). SUPLA Cloud i supla-core mają własne licencje (GPL-2.0 lub nowsza).
+SuplaDroid nie jest projektem firmy SUPLA (AC SOFTWARE).

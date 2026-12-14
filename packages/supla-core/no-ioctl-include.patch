@@ -1,0 +1,12 @@
+diff --git a/supla-server/src/mqtt/mqttc_library_adapter.cpp b/supla-server/src/mqtt/mqttc_library_adapter.cpp
+index 1cce7aa..691ba79 100644
+--- a/supla-server/src/mqtt/mqttc_library_adapter.cpp
++++ b/supla-server/src/mqtt/mqttc_library_adapter.cpp
+@@ -24,7 +24,6 @@
+ #include <openssl/err.h>
+ #include <openssl/ssl.h>
+ #include <sthread.h>
+-#include <sys/ioctl.h>
+ #include <sys/socket.h>
+ #include <sys/types.h>
+ #include <unistd.h>

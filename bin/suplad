@@ -1,0 +1,445 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# suplad - runs a private SUPLA server (Cloud + supla-server + MariaDB) in Termux.
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+set -u
+
+SDR_VERSION="@SDR_VERSION@"
+CLOUD_VERSION="v26.11.02"
+CLOUD_SHA1="fd74071d2979247f491bd786d1de2706140a28df"
+CLOUD_URL="https://github.com/SUPLA/supla-cloud/releases/download/$CLOUD_VERSION/supla-cloud-$CLOUD_VERSION.tar.gz"
+DB_VERSION="mariadb-11.8.10"
+
+PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
+SDR="$PREFIX/var/lib/supladroid"
+CONF="$SDR/conf"
+LOG="$SDR/log"
+RUN="$SDR/run"
+CLOUD="$SDR/cloud"
+SOCKET="$PREFIX/var/run/supla/supla-server-ctrl.sock"
+HTTP_PORT="${SUPLADROID_HTTP_PORT:-8080}"
+
+msg() { echo "suplad: $*"; }
+die() { echo "suplad: error: $*" >&2; exit 1; }
+
+# PHP from Termux is newer than the one the Cloud is tested with; hide deprecation notices.
+console() { php -d error_reporting='E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED' "$CLOUD/bin/console" "$@"; }
+
+local_ip() {
+	local ip
+	ip=$(ip -4 addr show wlan0 2>/dev/null | sed -n 's/.*inet \([0-9.]*\).*/\1/p' | head -n1)
+	[ -z "$ip" ] && ip=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.*src \([0-9.]*\).*/\1/p')
+	echo "${ip:-127.0.0.1}"
+}
+
+is_running() { pgrep -f "$1" >/dev/null 2>&1; }
+
+db_ping() { mariadb-admin ping >/dev/null 2>&1; }
+
+load_secrets() {
+	[ -f "$CONF/secrets" ] || die "not configured yet, run: suplad setup"
+	# shellcheck disable=SC1091
+	. "$CONF/secrets"
+}
+
+gen_secret() { head -c 96 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c "$1"; }
+
+write_cloud_env() {
+	local ip=$1
+	cat > "$CLOUD/.env.local" <<EOF
+APP_ENV=prod
+APP_DEBUG=0
+APP_SECRET=$APP_SECRET
+DATABASE_HOST=127.0.0.1
+DATABASE_PORT=3306
+DATABASE_NAME=supla
+DATABASE_USER=supla
+DATABASE_PASSWORD=$DB_PASSWORD
+DATABASE_VERSION=$DB_VERSION
+DATABASE_TSDB_URL=
+DATABASE_FOR_LOGS=mariadb
+SUPLA_HOST_ADDRESS=$ip:$HTTP_PORT
+SUPLA_PROTOCOL=http
+MAILER_DSN=null://null
+SUPLA_MAILER_FROM=
+SUPLA_ADMIN_EMAIL=
+SUPLA_REQUIRE_REGULATIONS_ACCEPTANCE=false
+SUPLA_REQUIRE_COOKIE_POLICY_ACCEPTANCE=false
+SUPLA_BRUTE_FORCE_AUTH_PREVENTION_ENABLED=true
+SUPLA_ACCOUNTS_REGISTRATION_ENABLED=false
+SUPLA_MQTT_BROKER_ENABLED=false
+GOOGLE_RECAPTCHA_SITE_KEY=
+GOOGLE_RECAPTCHA_SECRET=
+EOF
+	chmod 600 "$CLOUD/.env.local"
+}
+
+write_server_conf() {
+	local ip=$1
+	cat > "$CONF/supla.cfg" <<EOF
+[NET]
+cert=$CONF/ssl/server.crt
+private_key=$CONF/ssl/server.key
+
+[OAUTH]
+url=http://$ip:$HTTP_PORT
+
+[IPC]
+socket_path=$SOCKET
+
+[MySQL]
+host=127.0.0.1
+port=3306
+database=supla
+user=supla
+password=$DB_PASSWORD
+
+[MQTT-BROKER]
+enabled=0
+EOF
+	cat > "$CONF/scheduler.cfg" <<EOF
+[IPC]
+socket_path=$SOCKET
+
+[MySQL]
+host=127.0.0.1
+port=3306
+database=supla
+user=supla
+password=$DB_PASSWORD
+EOF
+	chmod 600 "$CONF/supla.cfg" "$CONF/scheduler.cfg"
+}
+
+write_web_conf() {
+	cat > "$CONF/php-fpm.conf" <<EOF
+[global]
+pid = $RUN/php-fpm.pid
+error_log = $LOG/php-fpm.log
+daemonize = yes
+
+[www]
+listen = 127.0.0.1:9000
+pm = dynamic
+pm.max_children = 4
+pm.start_servers = 1
+pm.min_spare_servers = 1
+pm.max_spare_servers = 2
+catch_workers_output = yes
+php_admin_value[date.timezone] = UTC
+php_admin_value[memory_limit] = 256M
+php_admin_value[opcache.memory_consumption] = 64
+php_admin_value[opcache.validate_timestamps] = 0
+php_admin_value[upload_max_filesize] = 5M
+php_admin_value[post_max_size] = 8M
+php_admin_value[error_reporting] = E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED
+EOF
+	cat > "$CONF/nginx.conf" <<EOF
+worker_processes 1;
+pid $RUN/nginx.pid;
+error_log $LOG/nginx-error.log;
+events { worker_connections 128; }
+http {
+  include $PREFIX/etc/nginx/mime.types;
+  access_log off;
+  client_body_temp_path $SDR/tmp/body;
+  fastcgi_temp_path $SDR/tmp/fastcgi;
+  proxy_temp_path $SDR/tmp/proxy;
+  scgi_temp_path $SDR/tmp/scgi;
+  uwsgi_temp_path $SDR/tmp/uwsgi;
+  client_max_body_size 8m;
+  server {
+    listen $HTTP_PORT;
+    root $CLOUD/public;
+    location / { try_files \$uri /index.php\$is_args\$args; }
+    location ~ ^/index\.php(/|\$) {
+      fastcgi_pass 127.0.0.1:9000;
+      fastcgi_split_path_info ^(.+\.php)(/.*)\$;
+      include $PREFIX/etc/nginx/fastcgi_params;
+      fastcgi_param SCRIPT_FILENAME \$realpath_root\$fastcgi_script_name;
+      fastcgi_param DOCUMENT_ROOT \$realpath_root;
+      internal;
+    }
+    location ~ \.php\$ { return 404; }
+  }
+}
+EOF
+}
+
+# Refresh the address the Cloud and the server announce when the phone got a new IP.
+sync_ip() {
+	local ip old
+	ip=$(local_ip)
+	old=$(cat "$CONF/ip" 2>/dev/null || true)
+	[ "$ip" = "$old" ] && return 0
+	msg "phone address: $ip"
+	write_cloud_env "$ip"
+	write_server_conf "$ip"
+	echo "$ip" > "$CONF/ip"
+	rm -rf "$CLOUD/var/cache/"*
+	console cache:warmup --no-interaction >/dev/null || msg "warning: cache:warmup failed"
+}
+
+start_db() {
+	db_ping && return 0
+	setsid nohup mariadbd-safe --datadir="$PREFIX/var/lib/mysql" >> "$LOG/mariadb.log" 2>&1 &
+	local i
+	for i in $(seq 60); do db_ping && return 0; sleep 1; done
+	die "MariaDB did not start, see $PREFIX/var/lib/mysql/*.err"
+}
+
+start_services() {
+	mkdir -p "$LOG" "$RUN" "$SDR/tmp" "$(dirname "$SOCKET")"
+	start_db
+	if ! is_running "php-fpm: master process \($CONF"; then
+		php-fpm -y "$CONF/php-fpm.conf" || msg "warning: php-fpm did not start"
+	fi
+	if ! is_running "nginx: master process nginx -p $SDR"; then
+		nginx -p "$SDR" -c "$CONF/nginx.conf" -e "$LOG/nginx-error.log" || msg "warning: nginx did not start"
+	fi
+	if ! is_running "supla-server -c $CONF"; then
+		setsid nohup supla-server -c "$CONF/supla.cfg" >> "$LOG/supla-server.log" 2>&1 &
+	fi
+	if ! is_running "supla-scheduler -c $CONF"; then
+		setsid nohup supla-scheduler -c "$CONF/scheduler.cfg" >> "$LOG/supla-scheduler.log" 2>&1 &
+	fi
+}
+
+# Replaces cron and supervisord from the Docker images: runs the Cloud periodic
+# tasks once a minute and restarts services that died.
+supervise() {
+	exec >> "$LOG/supervisor.log" 2>&1
+	echo "$$" > "$RUN/supervisor.pid"
+	local self
+	self=$(cksum < "$0")
+	while [ -f "$RUN/supervisor.pid" ]; do
+		# After a package update, continue with the new version of this script.
+		if [ "$(cksum < "$0")" != "$self" ]; then
+			exec "$0" _supervise
+		fi
+		sync_ip
+		start_services
+		console supla:dispatch-cyclic-tasks --no-interaction
+		console messenger:consume --no-interaction --memory-limit=128M --time-limit=50 -q
+		sleep 5
+	done
+}
+
+cmd_start() {
+	load_secrets
+	command -v termux-wake-lock >/dev/null && termux-wake-lock
+	mkdir -p "$LOG" "$RUN"
+	start_db
+	sync_ip
+	start_services
+	if [ -f "$RUN/supervisor.pid" ] && kill -0 "$(cat "$RUN/supervisor.pid")" 2>/dev/null; then
+		:
+	else
+		setsid nohup "$0" _supervise >/dev/null 2>&1 &
+	fi
+	sleep 2
+	cmd_info
+}
+
+cmd_stop() {
+	rm -f "$RUN/supervisor.pid"
+	pkill -f "suplad _supervise" 2>/dev/null
+	pkill -f "$CLOUD/bin/console" 2>/dev/null
+	pkill -f "supla-scheduler -c $CONF" 2>/dev/null
+	pkill -f "supla-server -c $CONF" 2>/dev/null
+	[ -f "$RUN/nginx.pid" ] && kill "$(cat "$RUN/nginx.pid")" 2>/dev/null
+	[ -f "$RUN/php-fpm.pid" ] && kill "$(cat "$RUN/php-fpm.pid")" 2>/dev/null
+	mariadb-admin shutdown 2>/dev/null
+	local i
+	for i in $(seq 30); do
+		pgrep -f "mariadbd|supla-server -c $CONF|supla-scheduler -c $CONF" >/dev/null || break
+		sleep 1
+	done
+	command -v termux-wake-unlock >/dev/null && termux-wake-unlock
+	msg "stopped"
+}
+
+cmd_status() {
+	local name pattern
+	while read -r name pattern; do
+		if is_running "$pattern"; then
+			printf '  %-16s running\n' "$name"
+		else
+			printf '  %-16s STOPPED\n' "$name"
+		fi
+	done <<EOF
+mariadb mariadbd
+php-fpm php-fpm: master process
+nginx nginx: master process nginx -p $SDR
+supla-server supla-server -c $CONF
+supla-scheduler supla-scheduler -c $CONF
+supervisor suplad _supervise
+EOF
+}
+
+cmd_info() {
+	local ip
+	ip=$(cat "$CONF/ip" 2>/dev/null || local_ip)
+	echo
+	echo "SuplaDroid $SDR_VERSION (Cloud $CLOUD_VERSION)"
+	cmd_status
+	echo
+	echo "  Cloud (browser):      http://$ip:$HTTP_PORT"
+	echo "  Server for devices:   $ip  (ports 2016 TLS, 2015)"
+	echo "  Server for the app:   $ip"
+	[ -f "$CONF/secrets" ] && . "$CONF/secrets" && echo "  Account:              $USER_EMAIL"
+	echo
+}
+
+cmd_logs() {
+	local name=${1:-supla-server}
+	case "$name" in
+		mariadb) tail -n 50 "$PREFIX"/var/lib/mysql/*.err ;;
+		*) tail -n 50 "$LOG/$name.log" ;;
+	esac
+}
+
+ask_account() {
+	local email pass pass2
+	while :; do
+		read -r -p "E-mail for your SUPLA account: " email
+		case "$email" in *@*.*) break ;; esac
+		echo "That does not look like an e-mail address."
+	done
+	while :; do
+		read -r -s -p "Password (min. 8 characters): " pass; echo
+		[ ${#pass} -ge 8 ] || { echo "Too short."; continue; }
+		read -r -s -p "Repeat password: " pass2; echo
+		[ "$pass" = "$pass2" ] && break
+		echo "Passwords differ."
+	done
+	ACCOUNT_EMAIL=$email
+	ACCOUNT_PASSWORD=$pass
+}
+
+cmd_setup() {
+	[ "$(uname -m)" = "aarch64" ] || die "only 64-bit ARM phones (aarch64) are supported"
+	if [ -f "$CONF/secrets" ] && [ "${1:-}" != "--force" ]; then
+		msg "already configured. Start with: suplad start"
+		return 0
+	fi
+	mkdir -p "$CONF/ssl" "$LOG" "$RUN" "$SDR/tmp"
+	chmod 700 "$SDR" "$CONF"
+
+	if [ -n "${SUPLADROID_EMAIL:-}" ] && [ -n "${SUPLADROID_PASSWORD:-}" ]; then
+		ACCOUNT_EMAIL=$SUPLADROID_EMAIL
+		ACCOUNT_PASSWORD=$SUPLADROID_PASSWORD
+	else
+		ask_account
+	fi
+
+	if [ ! -f "$CONF/secrets" ]; then
+		umask 077
+		printf 'DB_PASSWORD=%s\nAPP_SECRET=%s\nUSER_EMAIL=%s\n' \
+			"$(gen_secret 32)" "$(gen_secret 64)" "$ACCOUNT_EMAIL" > "$CONF/secrets"
+		umask 022
+	fi
+	load_secrets
+
+	if [ ! -f "$CONF/ssl/server.crt" ]; then
+		msg "creating a certificate for supla-server"
+		openssl req -x509 -nodes -days 3650 -newkey rsa:2048 \
+			-keyout "$CONF/ssl/server.key" -out "$CONF/ssl/server.crt" \
+			-subj "/C=PL/ST=SUPLA/L=SUPLA/O=SUPLA/CN=SUPLA" 2>/dev/null || die "openssl failed"
+		chmod 600 "$CONF/ssl/server.key"
+	fi
+
+	if [ ! -f "$CLOUD/bin/console" ]; then
+		msg "downloading SUPLA Cloud $CLOUD_VERSION"
+		curl -fL --progress-bar -o "$SDR/tmp/cloud.tar.gz" "$CLOUD_URL" || die "download failed"
+		echo "$CLOUD_SHA1  $SDR/tmp/cloud.tar.gz" | sha1sum -c --quiet || die "checksum mismatch"
+		mkdir -p "$CLOUD"
+		tar xzf "$SDR/tmp/cloud.tar.gz" -C "$CLOUD" || die "unpacking failed"
+		rm -f "$SDR/tmp/cloud.tar.gz"
+	fi
+	# The Cloud has the supla-server socket path hard-coded.
+	sed -i "s|supla.server_socket: .*|supla.server_socket: $SOCKET|" "$CLOUD/config/packages/supla.yaml"
+
+	write_web_conf
+	rm -f "$CONF/ip"
+	local ip
+	ip=$(local_ip)
+	write_cloud_env "$ip"
+	write_server_conf "$ip"
+	echo "$ip" > "$CONF/ip"
+
+	msg "preparing the database"
+	start_db
+	mariadb -u root <<EOF || die "could not create the database"
+CREATE DATABASE IF NOT EXISTS supla CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER IF NOT EXISTS 'supla'@'127.0.0.1' IDENTIFIED BY '$DB_PASSWORD';
+CREATE USER IF NOT EXISTS 'supla'@'localhost' IDENTIFIED BY '$DB_PASSWORD';
+ALTER USER 'supla'@'127.0.0.1' IDENTIFIED BY '$DB_PASSWORD';
+ALTER USER 'supla'@'localhost' IDENTIFIED BY '$DB_PASSWORD';
+GRANT ALL ON supla.* TO 'supla'@'127.0.0.1';
+GRANT ALL ON supla.* TO 'supla'@'localhost';
+FLUSH PRIVILEGES;
+EOF
+
+	msg "initializing the Cloud (takes about a minute)"
+	rm -rf "$CLOUD/var/cache/"*
+	console supla:initialize || die "supla:initialize failed"
+	console cache:warmup >/dev/null || die "cache:warmup failed"
+	console supla:user:create --if-not-exists "$ACCOUNT_EMAIL" "$ACCOUNT_PASSWORD" || die "could not create the account"
+
+	msg "setup done, starting"
+	cmd_start
+}
+
+cmd_boot() {
+	mkdir -p "$HOME/.termux/boot"
+	cat > "$HOME/.termux/boot/supladroid" <<EOF
+#!$PREFIX/bin/sh
+termux-wake-lock
+exec $PREFIX/bin/suplad start
+EOF
+	chmod 700 "$HOME/.termux/boot/supladroid"
+	msg "autostart enabled (needs the Termux:Boot app, opened once)"
+}
+
+cmd_uninstall() {
+	read -r -p "This deletes the SuplaDroid database and settings. Type YES to continue: " a
+	[ "$a" = "YES" ] || { msg "cancelled"; return 1; }
+	cmd_stop
+	rm -rf "$SDR" "$HOME/.termux/boot/supladroid"
+	start_db && mariadb -u root -e "DROP DATABASE IF EXISTS supla; DROP USER IF EXISTS 'supla'@'127.0.0.1'; DROP USER IF EXISTS 'supla'@'localhost';"
+	mariadb-admin shutdown 2>/dev/null
+	msg "removed. Packages stay installed: apt remove supladroid supla-core"
+}
+
+usage() {
+	cat <<EOF
+SuplaDroid $SDR_VERSION - private SUPLA server on an Android phone
+
+Usage: suplad <command>
+  setup        first configuration (account, database, Cloud)
+  start        start everything
+  stop         stop everything
+  restart      stop and start
+  status       show what is running
+  info         addresses and account
+  logs [name]  last log lines: supla-server (default), supla-scheduler,
+               supervisor, php-fpm, nginx-error, mariadb
+  boot         start automatically after phone restart (Termux:Boot)
+  uninstall    delete database and settings
+EOF
+}
+
+case "${1:-}" in
+	setup) shift; cmd_setup "$@" ;;
+	start) cmd_start ;;
+	stop) cmd_stop ;;
+	restart) cmd_stop; cmd_start ;;
+	status) cmd_status ;;
+	info) cmd_info ;;
+	logs) shift; cmd_logs "$@" ;;
+	boot) cmd_boot ;;
+	uninstall) cmd_uninstall ;;
+	_supervise) load_secrets; supervise ;;
+	*) usage ;;
+esac

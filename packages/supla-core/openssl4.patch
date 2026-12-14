@@ -1,0 +1,38 @@
+diff --git a/supla-common/supla-socket.c b/supla-common/supla-socket.c
+index ba2ac3f..46942e5 100644
+--- a/supla-common/supla-socket.c
++++ b/supla-common/supla-socket.c
+@@ -294,7 +294,9 @@ void ssocket_free(void *_ssd) {
+     ERR_clear_error();
+ #pragma GCC diagnostic push
+ #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
++#if OPENSSL_VERSION_NUMBER < 0x10100000L
+     ERR_remove_thread_state(NULL);
++#endif
+ #pragma GCC diagnostic pop
+     ERR_free_strings();
+     CRYPTO_cleanup_all_ex_data();
+@@ -489,7 +491,9 @@ void ssocket_supla_socket_close(void *_supla_socket) {
+     ERR_clear_error();
+ #pragma GCC diagnostic push
+ #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
++#if OPENSSL_VERSION_NUMBER < 0x10100000L
+     ERR_remove_thread_state(NULL);
++#endif
+ #pragma GCC diagnostic pop
+ 
+ #endif /*ifndef NOSSL */
+diff --git a/supla-server/src/mqtt/mqttc_library_adapter.cpp b/supla-server/src/mqtt/mqttc_library_adapter.cpp
+index 8e15ec5..1cce7aa 100644
+--- a/supla-server/src/mqtt/mqttc_library_adapter.cpp
++++ b/supla-server/src/mqtt/mqttc_library_adapter.cpp
+@@ -209,7 +209,9 @@ void supla_mqttc_library_adapter::cleanup(void) {
+     ERR_clear_error();
+ #pragma GCC diagnostic push
+ #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
++#if OPENSSL_VERSION_NUMBER < 0x10100000L
+     ERR_remove_thread_state(NULL);
++#endif
+ #pragma GCC diagnostic pop
+     ERR_free_strings();
+     CRYPTO_cleanup_all_ex_data();

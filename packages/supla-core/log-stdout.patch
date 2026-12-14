@@ -1,0 +1,22 @@
+diff --git a/supla-common/log.c b/supla-common/log.c
+index 541c45f..a8db300 100644
+--- a/supla-common/log.c
++++ b/supla-common/log.c
+@@ -48,7 +48,7 @@ static const char *SUPLA_TAG = "SUPLA";
+ 
+ #endif /*ESP8266*/
+ 
+-#ifdef __ANDROID__
++#if defined(__ANDROID__) && !defined(__TERMUX__)
+ #include <android/log.h>
+ #endif /*__ANDROID__*/
+ 
+@@ -181,7 +181,7 @@ void LOG_ICACHE_FLASH supla_vlog(int __pri, const char *message) {
+ #else
+ 
+ void LOG_ICACHE_FLASH supla_vlog(int __pri, const char *message) {
+-#ifdef __ANDROID__
++#if defined(__ANDROID__) && !defined(__TERMUX__)
+   switch (__pri) {
+     case LOG_CRIT:
+     case LOG_EMERG:

@@ -1,0 +1,13 @@
+diff --git a/supla-common/srpc.h b/supla-common/srpc.h
+index b7473e6..e2543c6 100644
+--- a/supla-common/srpc.h
++++ b/supla-common/srpc.h
+@@ -15,7 +15,7 @@
+ #include <esp8266-compat.h>
+ #endif
+ 
+-#ifdef __ANDROID__
++#if defined(__ANDROID__) && !defined(__SUPLA_SERVER)
+ #define SRPC_EXCLUDE_DEVICE
+ #endif /*__ANDROID__*/
+ 

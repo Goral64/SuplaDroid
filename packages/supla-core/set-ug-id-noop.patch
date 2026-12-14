@@ -1,0 +1,17 @@
+diff --git a/supla-common/tools.c b/supla-common/tools.c
+index 99186eb..c723014 100644
+--- a/supla-common/tools.c
++++ b/supla-common/tools.c
+@@ -199,6 +199,12 @@ char st_try_fork(void) {
+ }
+ 
+ char st_set_ug_id(const char *username, int uid, int gid) {
++  // Nothing to change, e.g. no user/group in the config. Android does not
++  // allow apps to call setgid/setuid at all, even with their own ids.
++  if (username == NULL && (gid_t)gid == getgid() && (uid_t)uid == getuid()) {
++    return 1;
++  }
++
+   if (setgid(gid) != 0) {
+     supla_log(LOG_ERR, "Can't change group");
+     return 0;

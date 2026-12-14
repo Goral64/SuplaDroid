@@ -1,0 +1,4 @@
+# SuplaDroid: the database is used only by services on this phone.
+[mysqld]
+bind-address = 127.0.0.1
+innodb_buffer_pool_size = 64M
