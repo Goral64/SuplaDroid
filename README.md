@@ -97,6 +97,18 @@ Termux musi zostać uruchomiony (w powiadomieniach widać „Termux”). Usługi
 coś padnie, podnosi to w ciągu minuty. Gdy telefon dostanie inny adres IP, SuplaDroid sam poprawia
 ustawienia, ale urządzenia i aplikację trzeba wtedy przestawić ręcznie, więc lepiej mieć stały adres.
 
+## Uruchamianie po restarcie telefonu
+
+1. Zainstaluj aplikację **Termux:Boot** z [GitHuba](https://github.com/termux/termux-boot/releases) (plik
+   `termux-boot-app_..._github.debug.apk`), tak samo jak Termuksa. Musi pochodzić z tego samego źródła co
+   Termux: oba z GitHuba albo oba z F-Droid.
+2. Otwórz Termux:Boot raz.
+3. Wyłącz optymalizację baterii także dla Termux:Boot (Aplikacje → Termux:Boot → Bateria → bez
+   ograniczeń). Bez tego nowsze Androidy wstrzymują go po restarcie i serwer nie wstaje.
+4. W Termuksie wpisz `suplad boot`.
+
+Po restarcie serwer startuje sam po 2–4 minutach. W powiadomieniach pojawia się wtedy „Termux”.
+
 ## Ograniczenia
 
 - Cloud działa po HTTP (bez szyfrowania) i tylko w sieci lokalnej. Nie wystawiaj go do internetu.

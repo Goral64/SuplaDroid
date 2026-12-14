@@ -399,7 +399,7 @@ termux-wake-lock
 exec $PREFIX/bin/suplad start
 EOF
 	chmod 700 "$HOME/.termux/boot/supladroid"
-	msg "autostart enabled (needs the Termux:Boot app, opened once)"
+	msg "autostart enabled. Needs the Termux:Boot app, opened once, with battery optimization turned off for it"
 }
 
 cmd_uninstall() {
