@@ -21,19 +21,40 @@ Cloud in a browser, add devices, and enter your server address in the SUPLA app.
 
 ## Requirements
 
-- Android 7 or newer, 64-bit ARM CPU (arm64-v8a). 32-bit phones are out, SUPLA dropped them too.
+- Android 7 or newer, the **64-bit** version (arm64-v8a). A 64-bit CPU alone is not enough: many cheaper
+  phones run a 32-bit Android on it, and SuplaDroid will not work there.
 - At least 2 GB RAM. The server itself uses about 300 MB.
-- About 2 GB of free storage (Termux with the server takes about 1.5 GB).
+- About 2 GB of free storage (Termux with the server takes about 1.6 GB).
 - Wi-Fi in the same network as your SUPLA devices. A fixed IP address for the phone (set in the router)
   helps a lot.
 - A charger. The phone runs all the time.
+
+The easiest way to check a phone is a script. Install Termux (step 1 below) and paste:
+
+```
+curl -fsSL https://github.com/Goral64/SuplaDroid/releases/latest/download/check.sh | bash
+```
+
+The script installs and changes nothing. It checks Android, RAM, storage and Wi-Fi and tells you whether
+the phone will do. It also warns about things I have not tested yet: Android 12 and newer can kill
+background processes, and Xiaomi, Huawei and a few other brands put apps to sleep especially eagerly.
+If the arm64-v8a Termux does not install at all, the phone has a 32-bit Android and is out.
 
 Tested on a Galaxy A5 2017 (Android 8, 3 GB RAM) and a Galaxy A50 (Android 11, 4 GB RAM).
 
 ## Installation
 
-1. Install **Termux** from [GitHub](https://github.com/termux/termux-app/releases) (the
-   `termux-app_..._arm64-v8a.apk` file) or from F-Droid. The Play Store version will not work.
+1. Install **Termux** from GitHub. The Play Store version will not work. If you have it, uninstall it
+   first.
+   - On the phone open [github.com/termux/termux-app/releases](https://github.com/termux/termux-app/releases)
+     in a browser.
+   - At the newest version expand "Assets" and download the file ending with `arm64-v8a.apk`, e.g.
+     `termux-app_v0.118.3+github-debug_arm64-v8a.apk`.
+   - Open the downloaded file. Android asks whether the browser may install apps. Allow it and go back to
+     the installation. If Play Protect warns you, choose "Install anyway".
+   - Start Termux and wait until it finishes setting up (you see a `$` prompt).
+
+   Termux is also on [F-Droid](https://f-droid.org/packages/com.termux/) if you prefer that.
 2. In Android settings turn off battery optimization for Termux (Apps → Termux → Battery → unrestricted).
    Otherwise the phone will put the server to sleep.
 3. Open Termux and paste:
@@ -92,7 +113,7 @@ Most useful for me:
   `suplad status`),
 - whether the server still runs after a few days, whether Android kills it, temperature and battery.
 
-Please use [Issues](https://github.com/Goral64/SuplaDroid/issues) or the thread on the SUPLA forum.
+Please use [Issues](https://github.com/Goral64/SuplaDroid/issues) or the [thread on the SUPLA forum](https://forum.supla.org/viewtopic.php?t=19243).
 
 ## Building the packages
 
@@ -104,7 +125,8 @@ scripts/build-packages.sh
 ```
 
 The recipes are in `packages/`: MariaDB 11.8, libpqxx, supla-core (with a few small Android patches) and the
-`supladroid` package with the `suplad` script.
+`supladroid` package with the `suplad` script. The MariaDB recipe is the one from termux-packages, moved
+back to version 11.8.
 
 ## License
 
