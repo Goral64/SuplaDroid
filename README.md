@@ -89,6 +89,7 @@ suplad info        # adresy i konto
 suplad stop        # zatrzymaj
 suplad start       # uruchom
 suplad logs        # ostatnie wpisy z logu supla-server
+suplad logs stats  # pomiary zapisywane co godzinę (pamięć, usługi, bateria)
 suplad boot        # uruchamiaj po restarcie telefonu (potrzebna aplikacja Termux:Boot)
 suplad uninstall   # usuń bazę i ustawienia
 ```
@@ -122,7 +123,8 @@ Najbardziej przydadzą mi się informacje:
 
 - jaki telefon, który Android, ile RAM,
 - czy instalacja przeszła, a jeśli nie, na czym stanęła (wynik `suplad logs` i `suplad status`),
-- czy serwer działa po kilku dniach, czy Android go nie ubija, jak z temperaturą i baterią.
+- czy serwer działa po kilku dniach, czy Android go nie ubija, jak z temperaturą i baterią (wynik
+  `suplad logs stats`).
 
 Zgłoszenia przez [Issues](https://github.com/Goral64/SuplaDroid/issues) albo w [wątku na forum SUPLA](https://forum.supla.org/viewtopic.php?t=19243).
 

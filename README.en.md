@@ -89,6 +89,7 @@ suplad info        # addresses and account
 suplad stop        # stop
 suplad start       # start
 suplad logs        # last supla-server log lines
+suplad logs stats  # hourly measurements (memory, services, battery)
 suplad boot        # start after phone restart (needs the Termux:Boot app)
 suplad uninstall   # delete database and settings
 ```
@@ -124,7 +125,8 @@ Most useful for me:
 - phone model, Android version, RAM,
 - whether the installation worked, and if not, where it stopped (output of `suplad logs` and
   `suplad status`),
-- whether the server still runs after a few days, whether Android kills it, temperature and battery.
+- whether the server still runs after a few days, whether Android kills it, temperature and battery
+  (output of `suplad logs stats`).
 
 Please use [Issues](https://github.com/Goral64/SuplaDroid/issues) or the [thread on the SUPLA forum](https://forum.supla.org/viewtopic.php?t=19243).
 

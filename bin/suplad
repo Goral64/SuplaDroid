@@ -29,6 +29,9 @@ local_ip() {
 	local ip
 	ip=$(ip -4 addr show wlan0 2>/dev/null | sed -n 's/.*inet \([0-9.]*\).*/\1/p' | head -n1)
 	[ -z "$ip" ] && ip=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.*src \([0-9.]*\).*/\1/p')
+	# Newer Androids block netlink for apps. A UDP socket shows the address without sending anything.
+	[ -z "$ip" ] && ip=$(php -r '$s = @stream_socket_client("udp://1.1.1.1:53", $e, $m, 2);
+		if ($s) { $n = stream_socket_get_name($s, false); echo substr($n, 0, strrpos($n, ":")); }' 2>/dev/null)
 	echo "${ip:-127.0.0.1}"
 }
 
@@ -205,6 +208,36 @@ start_services() {
 	fi
 }
 
+# One line of health data for testers: suplad logs stats
+write_stats() {
+	local up="" _ key val unit avail=0 swt=0 swf=0 running bat=""
+	# Newer Androids do not let apps read the uptime.
+	read -r up _ 2>/dev/null < /proc/uptime || up=""
+	while read -r key val unit; do
+		case "$key" in
+			MemAvailable:) avail=$((val / 1024)) ;;
+			SwapTotal:) swt=$val ;;
+			SwapFree:) swf=$val ;;
+		esac
+	done < /proc/meminfo
+	running=$(cmd_status | grep -c running)
+	# Not every Android lets apps read the battery.
+	if [ -r /sys/class/power_supply/battery/capacity ]; then
+		local cap temp
+		cap=$(cat /sys/class/power_supply/battery/capacity 2>/dev/null)
+		temp=$(cat /sys/class/power_supply/battery/temp 2>/dev/null)
+		[ -n "$cap" ] && bat=" battery=${cap}%"
+		[ -n "$temp" ] && bat="$bat temp=$((temp / 10)).$((temp % 10))C"
+	fi
+	if [ -n "$up" ]; then
+		up=${up%.*}
+		up=" up=$((up / 86400))d$((up % 86400 / 3600))h"
+	fi
+	printf '%s%s ram_free=%dMB swap_used=%dMB services=%d/6 server_starts=%d%s\n' \
+		"$(date '+%F %T')" "$up" "$avail" $(((swt - swf) / 1024)) \
+		"$running" "$(grep -c 'Started at' "$LOG/supla-server.log" 2>/dev/null)" "$bat" >> "$LOG/stats.log"
+}
+
 # Replaces cron and supervisord from the Docker images: runs the Cloud periodic
 # tasks once a minute and restarts services that died.
 supervise() {
@@ -219,6 +252,11 @@ supervise() {
 		fi
 		sync_ip
 		start_services
+		if [ $((SECONDS - ${last_stats:--3600})) -ge 3600 ]; then
+			# In a subshell, so a failed measurement never stops the supervisor.
+			(write_stats) || echo "suplad: warning: stats failed"
+			last_stats=$SECONDS
+		fi
 		console supla:dispatch-cyclic-tasks --no-interaction
 		console messenger:consume --no-interaction --memory-limit=128M --time-limit=50 -q
 		sleep 5
@@ -424,7 +462,7 @@ Usage: suplad <command>
   status       show what is running
   info         addresses and account
   logs [name]  last log lines: supla-server (default), supla-scheduler,
-               supervisor, php-fpm, nginx-error, mariadb
+               supervisor, php-fpm, nginx-error, mariadb, stats (hourly health)
   boot         start automatically after phone restart (Termux:Boot)
   uninstall    delete database and settings
 EOF

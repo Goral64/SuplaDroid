@@ -27,9 +27,12 @@ case "$PREFIX" in
 	*) fail "this is not Termux"; echo; echo "Run this in Termux."; exit 1 ;;
 esac
 
-case "${TERMUX_APK_RELEASE:-}" in
-	GOOGLE_PLAY_STORE) fail "Termux is from the Play Store; install it from GitHub or F-Droid instead" ;;
-	GITHUB|F_DROID) ok "Termux from ${TERMUX_APK_RELEASE}" ;;
+# Termux 0.119 renamed its variables; Play Store builds have a "googleplay." version.
+release=${TERMUX_APK_RELEASE:-${TERMUX_APP__APK_RELEASE:-}}
+case "$release:${TERMUX_VERSION:-}" in
+	GOOGLE_PLAY_STORE:*|*:googleplay.*) fail "Termux is from the Play Store; install it from GitHub or F-Droid instead" ;;
+	GITHUB:*|F_DROID:*) ok "Termux ${TERMUX_VERSION:-} from $release" ;;
+	:?*) ok "Termux ${TERMUX_VERSION}" ;;
 	*) warn "cannot tell where Termux comes from; it must be from GitHub or F-Droid" ;;
 esac
 
@@ -70,11 +73,13 @@ else
 fi
 
 ip=$(ip -4 addr show wlan0 2>/dev/null | sed -n 's/.*inet \([0-9.]*\).*/\1/p' | head -n1)
-if [ -n "$ip" ]; then
-	ok "Wi-Fi address $ip"
-else
-	warn "no Wi-Fi address; connect to the same network as your SUPLA devices"
-fi
+# Newer Androids do not let apps ask for addresses (netlink); see which one a connection uses.
+[ -n "$ip" ] || ip=$(curl -s -o /dev/null -m 5 -w '%{local_ip}' http://1.1.1.1/ 2>/dev/null)
+case "$ip" in
+	192.168.*|10.*|172.1[6-9].*|172.2[0-9].*|172.3[01].*) ok "Wi-Fi address $ip" ;;
+	"") warn "no network address; connect to the same Wi-Fi as your SUPLA devices" ;;
+	*) warn "address $ip does not look like a home network; use Wi-Fi, not mobile data" ;;
+esac
 
 # Android 12+ kills background child processes above a limit; SuplaDroid runs about 15.
 if [ "${sdk:-0}" -ge 31 ]; then
