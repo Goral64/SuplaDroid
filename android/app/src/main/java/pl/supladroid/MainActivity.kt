@@ -93,6 +93,8 @@ class MainActivity : Activity() {
         super.onResume()
         // Coming back from the battery settings: show the new answer.
         if (screen == Screen.BACKGROUND) show(Screen.BACKGROUND)
+        // The app often stays open for days: look for a new version on coming back too (at most every 15 min).
+        if (screen == Screen.STATUS || screen == Screen.MORE) Updater.checkNow(this) { runOnUiThread { refresh?.invoke() } }
         handler.post(tick)
     }
 

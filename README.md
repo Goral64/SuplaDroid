@@ -11,7 +11,7 @@ telefonach, dlatego szukam chętnych do testów.
 
 ## Aplikacja (APK)
 
-1. Na telefonie pobierz [SuplaDroid-0.3.0.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.3.0/SuplaDroid-0.3.0.apk).
+1. Na telefonie pobierz [SuplaDroid-0.3.1.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.3.1/SuplaDroid-0.3.1.apk).
 2. Otwórz pobrany plik. Android zapyta, czy pozwolić przeglądarce instalować aplikacje. Zezwól i wróć do
    instalacji. Jeśli pojawi się ostrzeżenie Play Protect, wybierz „Zainstaluj mimo to”. Komunikat, że
    aplikacja nie jest zgodna z telefonem, oznacza 32-bitowego Androida albo Androida starszego niż 7: na
@@ -44,7 +44,9 @@ Urządzenia łączą się same, jeśli nowy telefon ma ten sam adres IP. Kopię 
 bo są w niej hasła.
 
 Tak samo przywrócisz SUPLA Cloud z pełnej kopii [SuplaOS](https://github.com/Goral64/SuplaOS), jeśli
-była zrobiona bez hasła.
+była zrobiona bez hasła. Tędy da się też przenieść konto z publicznego SUPLA Cloud: SuplaOS przejmuje
+je razem z historią, a jego kopię wczytujesz na telefonie. Przed zrobieniem kopii urządzenia muszą się
+połączyć z SuplaOS, a przenoszenie trzeba tam zakończyć. SUPLA Scripts na telefon nie przechodzi.
 
 Przejście z Termuksa na aplikację:
 

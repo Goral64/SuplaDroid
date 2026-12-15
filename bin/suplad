@@ -27,6 +27,11 @@ console() { php -d error_reporting='E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED' 
 
 local_ip() {
 	local ip
+	# In the app, the app says which address is reachable at home (also with its own hotspot on).
+	if [ -n "${SUPLADROID_APP:-}" ] && [ -s "$RUN/address" ]; then
+		ip=$(head -n1 "$RUN/address")
+		[ -n "$ip" ] && { echo "$ip"; return 0; }
+	fi
 	ip=$(ip -4 addr show wlan0 2>/dev/null | sed -n 's/.*inet \([0-9.]*\).*/\1/p' | head -n1)
 	[ -z "$ip" ] && ip=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.*src \([0-9.]*\).*/\1/p')
 	# Newer Androids block netlink for apps. A UDP socket shows the address without sending anything.
@@ -608,7 +613,9 @@ cmd_setup() {
 	[ "$(uname -m)" = "aarch64" ] || die "only 64-bit ARM phones (aarch64) are supported"
 	# Installs from before 0.2.0 have no setup-done; the Cloud tables in the database show they were
 	# set up completely. Without this, updating one through install.sh would ask for an account again.
-	if [ ! -f "$CONF/setup-done" ] && [ -f "$CONF/secrets" ] && [ -f "$PREFIX/var/lib/mysql/supla/supla_user.frm" ]; then
+	# A restore removes setup-done on purpose and must go on.
+	if [ -z "${RESTORE_DIR:-}" ] && [ ! -f "$CONF/setup-done" ] && [ -f "$CONF/secrets" ] \
+		&& [ -f "$PREFIX/var/lib/mysql/supla/supla_user.frm" ]; then
 		touch "$CONF/setup-done"
 	fi
 	# setup-done is written at the very end, so a setup that broke off runs again.
@@ -686,7 +693,10 @@ EOF
 		msg "restoring the database from the backup"
 		mariadb -u root -e "DROP DATABASE IF EXISTS supla;
 			CREATE DATABASE supla CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;" || die "could not empty the database"
-		mariadb -u root supla < "$RESTORE_DIR/dumps/supla.sql" || die "could not load the database from the backup"
+		# Procedures, triggers and views keep their owner: supla@% in SuplaOS, a user that does not exist
+		# here. Without it they belong to root, which loads them. Only lines of definitions are touched.
+		sed -E '/^(\/\*!|CREATE)/ s/DEFINER=`[^`]*`@`[^`]*`//g' "$RESTORE_DIR/dumps/supla.sql" | mariadb -u root supla \
+			|| die "could not load the database from the backup"
 		if [ -z "${USER_EMAIL:-}" ]; then
 			USER_EMAIL=$(mariadb -u root -N supla -e "SELECT email FROM supla_user ORDER BY id LIMIT 1")
 			[ -n "$USER_EMAIL" ] || die "no account in the backup"

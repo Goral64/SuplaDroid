@@ -11,7 +11,7 @@ so I am looking for testers.
 
 ## The app (APK)
 
-1. On the phone, download [SuplaDroid-0.3.0.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.3.0/SuplaDroid-0.3.0.apk).
+1. On the phone, download [SuplaDroid-0.3.1.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.3.1/SuplaDroid-0.3.1.apk).
 2. Open the downloaded file. Android asks whether the browser may install apps. Allow it and go back to
    the installation. If Play Protect warns you, choose "Install anyway". A message that the app is not
    compatible with the phone means a 32-bit Android or an Android older than 7: SuplaDroid will not run
@@ -44,7 +44,9 @@ reconnect by themselves if the new phone has the same IP address. Keep the backu
 passwords.
 
 The same way you can bring over the SUPLA Cloud from a [SuplaOS](https://github.com/Goral64/SuplaOS) full
-backup made without a password.
+backup made without a password. This is also a way to move an account from the public SUPLA Cloud:
+SuplaOS takes it over with its history, and you load its backup on the phone. Before making the backup the
+devices have to connect to SuplaOS, and the move has to be finished there. SUPLA Scripts does not come along.
 
 Moving from Termux to the app:
 

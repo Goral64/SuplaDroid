@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.LinkProperties
+import android.net.NetworkCapabilities
 import android.net.Network
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
@@ -42,6 +43,8 @@ class ServerService : Service() {
         @Volatile var bootStart = false
         private const val CHANNEL = "server"
         private const val NOTIFICATION_ID = 1
+        // Mobile data and VPN interfaces: their addresses are not reachable from the home network.
+        private val MOBILE_INTERFACE = Regex("^(rmnet|ccmni|pdp|v4-|clat|dummy|tun|ppp|seth|radio|epdg|p2p|umts).*")
 
         enum class State { STOPPED, STARTING, RUNNING, FAILED, STOPPING }
 
@@ -233,6 +236,8 @@ class ServerService : Service() {
         registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         readingsTimer = fixedRateTimer("phone-readings", daemon = true, initialDelay = 60_000L, period = 60_000L) {
             try {
+                // Turning the hotspot on or off does not change the default network, so look again.
+                updateState()
                 writePhoneReadings()
             } catch (e: Exception) {
                 log("Phone readings: $e")
@@ -261,13 +266,34 @@ class ServerService : Service() {
     /** The phone address shown to the user; suplad follows address changes on its own. */
     private fun localAddress(): String? {
         val cm = getSystemService(ConnectivityManager::class.java)
-        val props: LinkProperties = cm.getLinkProperties(cm.activeNetwork) ?: return null
-        return props.linkAddresses.map { it.address }.firstOrNull { it is Inet4Address && !it.isLoopbackAddress }?.hostAddress
+        val active = cm.activeNetwork
+        val caps = active?.let { cm.getNetworkCapabilities(it) }
+        if (caps != null && (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))) {
+            val props: LinkProperties? = cm.getLinkProperties(active)
+            props?.linkAddresses?.map { it.address }
+                ?.firstOrNull { it is Inet4Address && !it.isLoopbackAddress }?.let { return it.hostAddress }
+        }
+        // With the phone's own hotspot on, the active network is mobile data, whose address nobody
+        // at home can reach. The hotspot is a local interface of its own (ap0, swlan0, wlan1...).
+        return try {
+            java.net.NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+                .filter { it.isUp && !it.isLoopback && !MOBILE_INTERFACE.matches(it.name) }
+                .flatMap { it.inetAddresses.toList() }
+                .firstOrNull { it is Inet4Address && it.isSiteLocalAddress }?.hostAddress
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun updateState() {
         if (!running || stopping) return
         val ip = localAddress()
+        // suplad takes the address from here: newer Androids hide the network from programs.
+        try {
+            File(paths.phoneJson.parentFile, "address").writeText((ip ?: "") + "\n")
+        } catch (_: Exception) {
+        }
         address = ip
         state = State.RUNNING
         update(if (ip != null) getString(R.string.state_running_at, ip) else getString(R.string.state_running_no_network))
