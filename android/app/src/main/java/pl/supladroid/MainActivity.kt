@@ -50,6 +50,7 @@ class MainActivity : Activity() {
     // A backup suplad made, waiting for the user to choose where to keep it.
     private var pendingBackup: File? = null
     @Volatile private var backupBusy = false
+    private var updateFailed = false
     private var backupNote = 0
     private var backupName = ""
 
@@ -386,6 +387,21 @@ class MainActivity : Activity() {
     // --- status -------------------------------------------------------------------------
 
     private fun status(content: LinearLayout) {
+        // A new version on GitHub: shown above everything until it is installed.
+        val update = Ui.plate(this)
+        update.addView(Ui.label(this, getString(R.string.update_title)))
+        val updateText = Ui.body(this, "")
+        update.addView(updateText, Ui.lp(this, 8f))
+        val updateButton = Ui.button(this, getString(R.string.update_install)) {
+            val release = Updater.available ?: return@button
+            Updater.downloadAndInstall(this, release) { runOnUiThread { updateFailed = true; refresh?.invoke() } }
+            updateFailed = false
+            refresh?.invoke()
+        }
+        update.addView(updateButton, Ui.lp(this, 14f))
+        content.addView(update, Ui.lp(this).apply { bottomMargin = Ui.dp(this@MainActivity, 16f) })
+        Updater.checkNow(this) { runOnUiThread { refresh?.invoke() } }
+
         val plate = Ui.plate(this)
         plate.addView(Ui.label(this, getString(R.string.status_address)))
         val address = Ui.value(this, "", 34f)
@@ -393,6 +409,14 @@ class MainActivity : Activity() {
         val note = Ui.body(this, "", Ui.MUTED)
         plate.addView(note, Ui.lp(this, 4f))
         val cloud = plateRow(plate, R.string.status_cloud)
+        val openCloud = Ui.quietButton(this, getString(R.string.status_open_cloud)) {
+            val ip = ServerService.address ?: "127.0.0.1"
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("http://$ip:8080")))
+            } catch (_: Exception) {
+            }
+        }
+        plate.addView(openCloud, Ui.lp(this, 10f))
         val devices = plateRow(plate, R.string.status_devices)
         val account = plateRow(plate, R.string.status_account)
         account.text = accountEmail() ?: "—"
@@ -439,6 +463,18 @@ class MainActivity : Activity() {
             }
             note.visibility = if (note.text.isEmpty()) View.GONE else View.VISIBLE
             cloud.text = if (running && ip != null) "http://$ip:8080" else "—"
+            openCloud.visibility = if (running) View.VISIBLE else View.GONE
+
+            val release = Updater.available
+            update.visibility = if (release != null) View.VISIBLE else View.GONE
+            if (release != null) {
+                updateText.text = when {
+                    updateFailed -> getString(R.string.update_failed)
+                    Updater.downloading -> getString(R.string.update_downloading, release.version)
+                    else -> getString(R.string.update_text, release.version, Updater.installedVersion(this))
+                }
+                updateButton.isEnabled = !Updater.downloading
+            }
             devices.text = if (running && ip != null) "$ip  ·  2016 TLS, 2015" else "—"
             battery.text = batteryText() ?: "—"
 

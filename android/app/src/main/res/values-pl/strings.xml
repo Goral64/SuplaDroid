@@ -89,4 +89,10 @@
     <string name="backup_saved">Kopia zapisana: %1$s. Są w niej baza i hasła, trzymaj ją w bezpiecznym miejscu.</string>
     <string name="backup_not_saved">Kopia nie została zapisana.</string>
     <string name="backup_failed">Nie udało się zrobić kopii, przyczyna jest w dzienniku.</string>
+    <string name="status_open_cloud">Otwórz Cloud</string>
+    <string name="update_title">Nowa wersja</string>
+    <string name="update_text">Jest SuplaDroid %1$s (masz %2$s). Aktualizacja zachowuje dane, serwer sam wstaje po niej.</string>
+    <string name="update_install">Pobierz i zainstaluj</string>
+    <string name="update_downloading">Pobieram %1$s… Po pobraniu otworzy się instalator.</string>
+    <string name="update_failed">Nie udało się pobrać. Spróbuj później.</string>
 </resources>

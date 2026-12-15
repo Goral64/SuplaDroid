@@ -11,7 +11,7 @@ telefonach, dlatego szukam chętnych do testów.
 
 ## Aplikacja (APK)
 
-1. Na telefonie pobierz [SuplaDroid-0.2.1.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.2.1/SuplaDroid-0.2.1.apk).
+1. Na telefonie pobierz [SuplaDroid-0.2.2.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.2.2/SuplaDroid-0.2.2.apk).
 2. Otwórz pobrany plik. Android zapyta, czy pozwolić przeglądarce instalować aplikacje. Zezwól i wróć do
    instalacji. Jeśli pojawi się ostrzeżenie Play Protect, wybierz „Zainstaluj mimo to”. Komunikat, że
    aplikacja nie jest zgodna z telefonem, oznacza 32-bitowego Androida albo Androida starszego niż 7: na
@@ -21,7 +21,8 @@ telefonach, dlatego szukam chętnych do testów.
 4. Na końcu zobaczysz adres telefonu i Clouda, np. `http://192.168.1.50:8080`. Otwórz go w przeglądarce
    na komputerze i zaloguj się.
 
-Serwer sam startuje po restarcie telefonu. Nową wersję instalujesz po prostu na starą, dane zostają.
+Serwer sam startuje po restarcie telefonu. O nowej wersji aplikacja powie sama i pobierze ją jednym
+przyciskiem, dane zostają. Przycisk „Otwórz Cloud” otwiera Clouda w przeglądarce na telefonie.
 Odinstalowanie aplikacji usuwa wszystko, razem z bazą.
 
 W Cloudzie pojawia się też urządzenie „SuplaDroid (host)”, czyli sam telefon: poziom baterii, ładowanie,

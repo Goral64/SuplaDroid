@@ -90,4 +90,10 @@
     <string name="backup_saved">Backup saved: %1$s. It holds the database and passwords, keep it safe.</string>
     <string name="backup_not_saved">The backup was not saved.</string>
     <string name="backup_failed">The backup failed, the log says why.</string>
+    <string name="status_open_cloud">Open the Cloud</string>
+    <string name="update_title">New version</string>
+    <string name="update_text">SuplaDroid %1$s is out (this is %2$s). The update keeps the data; the server restarts by itself after it.</string>
+    <string name="update_install">Download and install</string>
+    <string name="update_downloading">Downloading %1$s… The installer opens when it is done.</string>
+    <string name="update_failed">The download failed. Try again later.</string>
 </resources>

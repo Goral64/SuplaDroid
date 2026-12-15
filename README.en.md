@@ -11,7 +11,7 @@ so I am looking for testers.
 
 ## The app (APK)
 
-1. On the phone, download [SuplaDroid-0.2.1.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.2.1/SuplaDroid-0.2.1.apk).
+1. On the phone, download [SuplaDroid-0.2.2.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.2.2/SuplaDroid-0.2.2.apk).
 2. Open the downloaded file. Android asks whether the browser may install apps. Allow it and go back to
    the installation. If Play Protect warns you, choose "Install anyway". A message that the app is not
    compatible with the phone means a 32-bit Android or an Android older than 7: SuplaDroid will not run
@@ -22,8 +22,8 @@ so I am looking for testers.
 4. At the end you see the phone and Cloud address, e.g. `http://192.168.1.50:8080`. Open it in a browser
    on your computer and log in.
 
-The server starts by itself after a phone restart. To update, install the new version over the old one;
-the data stays. Uninstalling the app removes everything, the database included.
+The server starts by itself after a phone restart. The app tells you about a new version and downloads
+it with one button; the data stays. The "Open the Cloud" button opens the Cloud in the phone's browser. Uninstalling the app removes everything, the database included.
 
 The Cloud also shows a device called "SuplaDroid (host)", which is the phone itself: battery level,
 charging, battery temperature and free space. Handy, for example, to control a smart plug with the
