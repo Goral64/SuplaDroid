@@ -7,16 +7,35 @@ import java.util.zip.ZipInputStream
 
 /**
  * Unpacks the programs (bootstrap-aarch64.zip from termux-packages) to files/usr,
- * the same way the Termux app does it.
+ * the same way the Termux app does it. After an app update they are unpacked again
+ * and the data (database, settings, logs) is carried over.
  */
 object Bootstrap {
     private const val ASSET = "bootstrap-aarch64.zip"
+    /** What stays when the programs are replaced, relative to files/usr. */
+    private val DATA = listOf("var/lib/mysql", "var/lib/supladroid")
+    /** Comes with the programs, so it is not carried over from var/lib/supladroid. */
+    private const val CLOUD = "cloud"
 
     fun isInstalled(paths: Paths) = paths.installedMarker.exists()
 
+    /** Changes with every install of the APK, also between builds of the same version. */
+    private fun stamp(context: Context): String {
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        @Suppress("DEPRECATION")
+        return "${info.versionCode} ${info.lastUpdateTime}"
+    }
+
     fun install(context: Context, paths: Paths, log: (String) -> Unit) {
-        if (isInstalled(paths)) return
-        log("Unpacking the server programs...")
+        val stamp = stamp(context)
+        val update = isInstalled(paths)
+        if (update && paths.installedMarker.readText().trim() == stamp) return
+        if (update) {
+            log("New app version, replacing the server programs...")
+            Shell.suplad(paths, "stop", log)
+        } else {
+            log("Unpacking the server programs...")
+        }
         paths.staging.deleteRecursively()
         paths.staging.mkdirs()
         val links = ArrayList<Pair<String, String>>()
@@ -64,6 +83,7 @@ object Bootstrap {
         }
         log("  $count files, ${links.size} links")
 
+        if (update) carryOverData(paths)
         paths.prefix.deleteRecursively()
         if (!paths.staging.renameTo(paths.prefix)) throw IllegalStateException("Could not move the programs in place")
         paths.home.mkdirs()
@@ -82,8 +102,24 @@ object Bootstrap {
             val rc = Shell.run(paths, listOf(File(paths.bin, "bash").absolutePath, secondStage.absolutePath), log)
             if (rc != 0) throw IllegalStateException("Configuring the programs failed ($rc)")
         }
-        paths.installedMarker.writeText("1\n")
+        paths.installedMarker.writeText("$stamp\n")
         log("Programs ready.")
+    }
+
+    /** Moves the data from the old programs into the new ones; both are on the same disk, so it is quick. */
+    private fun carryOverData(paths: Paths) {
+        for (dir in DATA) {
+            val old = File(paths.prefix, dir)
+            if (!old.isDirectory) continue
+            val new = File(paths.staging, dir)
+            new.mkdirs()
+            for (item in old.listFiles()!!) {
+                if (dir == "var/lib/supladroid" && item.name == CLOUD) continue
+                val target = File(new, item.name)
+                target.deleteRecursively()
+                if (!item.renameTo(target)) throw IllegalStateException("Could not move $dir/${item.name}")
+            }
+        }
     }
 
     private fun isExecutable(name: String, head: ByteArray): Boolean {

@@ -185,9 +185,16 @@ sync_ip() {
 
 start_db() {
 	db_ping && return 0
+	# Error log of MariaDB, named after the host; only what this start adds counts.
+	local err seen=0
+	err=$(ls -t "$PREFIX/var/lib/mysql/"*.err 2>/dev/null | head -n1)
+	[ -n "$err" ] && seen=$(wc -c < "$err")
 	setsid nohup mariadbd-safe --datadir="$PREFIX/var/lib/mysql" >> "$LOG/mariadb.log" 2>&1 &
 	local i
 	for i in $(seq 60); do db_ping && return 0; sleep 1; done
+	[ -n "$err" ] || { err=$(ls -t "$PREFIX/var/lib/mysql/"*.err 2>/dev/null | head -n1); seen=0; }
+	[ -n "$err" ] && tail -c +"$((seen + 1))" "$err" | grep -q "Address already in use" &&
+		die "port 3306 is taken by another program; is SuplaDroid also running in Termux or as the app?"
 	die "MariaDB did not start, see $PREFIX/var/lib/mysql/*.err"
 }
 
@@ -288,12 +295,24 @@ supervise() {
 	done
 }
 
+# After an app update the Cloud is a fresh copy: settings, socket path and the database
+# migrations of the new version.
+refresh_cloud() {
+	msg "preparing the new Cloud files"
+	sed -i "s|supla.server_socket: .*|supla.server_socket: $SOCKET|" "$CLOUD/config/packages/supla.yaml"
+	write_web_conf
+	write_cloud_env "$(local_ip)"
+	rm -f "$CONF/ip"
+	console supla:initialize || die "supla:initialize failed"
+}
+
 cmd_start() {
 	load_secrets
 	# In the app, the app itself holds the wake lock.
 	[ -z "${SUPLADROID_APP:-}" ] && command -v termux-wake-lock >/dev/null && termux-wake-lock
 	mkdir -p "$LOG" "$RUN"
 	start_db
+	[ -f "$CLOUD/.env.local" ] || refresh_cloud
 	sync_ip
 	start_services
 	if [ -f "$RUN/supervisor.pid" ] && kill -0 "$(cat "$RUN/supervisor.pid")" 2>/dev/null; then

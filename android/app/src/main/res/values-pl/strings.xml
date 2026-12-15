@@ -2,7 +2,8 @@
 <resources>
     <string name="channel_name">Serwer SUPLA</string>
     <string name="state_starting">Uruchamianie serwera SUPLA…</string>
-    <string name="state_running">Serwer SUPLA działa</string>
+    <string name="state_running_at">Serwer: %1$s (Cloud: http://%1$s:8080)</string>
+    <string name="state_running_no_network">Serwer SUPLA działa, brak sieci</string>
     <string name="state_failed">Serwer SUPLA nie wystartował, szczegóły w aplikacji</string>
     <string name="email">E-mail do konta SUPLA</string>
     <string name="password">Hasło (min. 8 znaków)</string>

@@ -5,13 +5,17 @@ Takes only the runtime dependencies of the given packages (not everything that
 was built), leaves out documentation and development files, and writes symlinks
 to SYMLINKS.txt like the Termux bootstrap does.
 
-usage: make-bootstrap.py <debs dir> <prefix> <out.zip> <package>...
+With --cloud, the SUPLA Cloud release archive is unpacked into the place where
+suplad keeps it, so the app does not have to download it.
+
+usage: make-bootstrap.py [--cloud <supla-cloud.tar.gz>] <debs dir> <prefix> <out.zip> <package>...
 """
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import zipfile
 
@@ -51,7 +55,11 @@ def deps(field):
 
 
 def main():
-    debs_dir, prefix, out_zip, *wanted = sys.argv[1:]
+    args = sys.argv[1:]
+    cloud = None
+    if args[:1] == ["--cloud"]:
+        cloud, args = args[1], args[2:]
+    debs_dir, prefix, out_zip, *wanted = args
     debs = {}
     provides = {}
     for name in os.listdir(debs_dir):
@@ -85,13 +93,19 @@ def main():
                 if os.path.exists(os.path.join(ctl, "postinst")):
                     print(f"note: {name} has a postinst script")
         root = os.path.join(tmp, prefix.lstrip("/"))
+        if cloud:
+            dest = os.path.join(root, "var/lib/supladroid/cloud")
+            os.makedirs(dest)
+            with tarfile.open(cloud) as t:
+                t.extractall(dest, filter="data")
         links = []
         files = []
         for dirpath, dirnames, filenames in os.walk(root):
             for n in dirnames + filenames:
                 full = os.path.join(dirpath, n)
                 rel = os.path.relpath(full, root)
-                if (rel + "/").startswith(SKIP_DIRS) or rel.startswith(SKIP_DIRS) or rel.endswith(SKIP_SUFFIX) or rel in SKIP_FILES:
+                in_cloud = rel.startswith("var/lib/supladroid/cloud/")
+                if not in_cloud and ((rel + "/").startswith(SKIP_DIRS) or rel.endswith(SKIP_SUFFIX) or rel in SKIP_FILES):
                     continue
                 if os.path.islink(full):
                     links.append(f"{os.readlink(full)}←./{rel}")

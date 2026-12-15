@@ -4,7 +4,8 @@
 # 1. termux-packages builds every program from source for the app's own path,
 #    /data/data/pl.supladroid/files/usr (the Termux packages only work in com.termux).
 #    The first run takes about two hours, later runs only rebuild what changed.
-# 2. make-bootstrap.py packs the runtime part of it into build/bootstrap/bootstrap-aarch64.zip.
+# 2. make-bootstrap.py packs the runtime part of it, plus the SUPLA Cloud, into
+#    build/bootstrap/bootstrap-aarch64.zip.
 # 3. Gradle builds android/ with that zip as an asset.
 #
 # Usage: scripts/build-apk.sh [gradle task...]   (default: clean assembleDebug)
@@ -53,8 +54,18 @@ cd "$TP"
 ./scripts/run-docker.sh ./build-package.sh -a aarch64 supladroid
 ./scripts/run-docker.sh ./build-package.sh -a aarch64 -f supladroid
 
+# The Cloud goes into the app too: the same version suplad would download, checked the same way.
+eval "$(grep -E '^CLOUD_(VERSION|SHA1|URL)=' "$ROOT/bin/suplad")"
+CLOUD_TAR=$WORK/cloud/supla-cloud-$CLOUD_VERSION.tar.gz
+if [ ! -f "$CLOUD_TAR" ]; then
+	mkdir -p "$WORK/cloud"
+	curl -fL -o "$CLOUD_TAR.part" "$CLOUD_URL"
+	mv "$CLOUD_TAR.part" "$CLOUD_TAR"
+fi
+echo "$CLOUD_SHA1  $CLOUD_TAR" | sha1sum -c --quiet
+
 mkdir -p "$WORK/bootstrap"
-python3 "$ROOT/scripts/make-bootstrap.py" "$TP/output" "/data/data/$APP_PACKAGE/files/usr" \
+python3 "$ROOT/scripts/make-bootstrap.py" --cloud "$CLOUD_TAR" "$TP/output" "/data/data/$APP_PACKAGE/files/usr" \
 	"$WORK/bootstrap/bootstrap-aarch64.zip" supladroid termux-exec
 
 # From clean: incremental packaging keeps old copies of the 80 MB zip inside the APK.

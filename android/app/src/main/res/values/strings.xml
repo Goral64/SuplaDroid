@@ -3,7 +3,8 @@
     <string name="app_name">SuplaDroid</string>
     <string name="channel_name">SUPLA server</string>
     <string name="state_starting">Starting the SUPLA server…</string>
-    <string name="state_running">SUPLA server is running</string>
+    <string name="state_running_at">Server: %1$s (Cloud: http://%1$s:8080)</string>
+    <string name="state_running_no_network">SUPLA server is running, no network</string>
     <string name="state_failed">SUPLA server did not start, open the app for details</string>
     <string name="email">E-mail for your SUPLA account</string>
     <string name="password">Password (min. 8 characters)</string>
