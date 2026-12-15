@@ -23,7 +23,10 @@ fi
 echo "== updating Termux packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get -y -o Dpkg::Options::=--force-confnew full-upgrade
+# Keep the user's own config files, above all the mirror chosen in sources.list.
+apt-get -y -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold full-upgrade
+# The upgrade can bring a new package source; without fresh lists apt sees no packages from it.
+apt-get update
 
 echo "== downloading SuplaDroid packages"
 rm -rf "$TMP"; mkdir -p "$TMP"
