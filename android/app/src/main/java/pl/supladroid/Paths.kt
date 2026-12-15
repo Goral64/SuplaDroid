@@ -17,6 +17,8 @@ class Paths(context: Context) {
     val configured get() = File(prefix, "var/lib/supladroid/conf/secrets").exists()
     /** Set by Stop, cleared by Start: a server the user stopped stays stopped after a restart. */
     val stoppedByUser = File(files, "stopped")
+    /** Phone readings for the phone device that suplad runs (supla-device-linux). */
+    val phoneJson = File(prefix, "var/lib/supladroid/run/phone.json")
 
     /** Environment for the programs, like the one Termux gives its shell. */
     fun environment(): Map<String, String> {

@@ -114,6 +114,62 @@ EOF
 	chmod 600 "$CONF/supla.cfg" "$CONF/scheduler.cfg"
 }
 
+# The phone itself as a SUPLA device: battery and storage, read from phone.json,
+# which the app writes every minute.
+write_phone_conf() {
+	cat > "$CONF/phone.yaml" <<EOF
+name: "SuplaDroid (host)"
+log_level: info
+state_files_path: "$SDR/phone"
+security_level: 2
+
+supla:
+  server: 127.0.0.1
+  mail: $USER_EMAIL
+
+sources:
+  phone: {type: File, file: "$RUN/phone.json", expiration_time_sec: 300}
+parsers:
+  p: {type: Json, source: phone, refresh_time_ms: 10000}
+
+channels:
+  - type: GeneralPurposeMeasurementParsed
+    parser: p
+    value: battery
+    battery_level: battery
+    default_unit_after_value: "%"
+    default_value_precision: 0
+  - type: BinaryParsed
+    parser: p
+    state: charging
+    default_function: binary
+  - type: ThermometerParsed
+    parser: p
+    temperature: battery_temp
+  - type: GeneralPurposeMeasurementParsed
+    parser: p
+    value: free_storage
+    default_unit_after_value: "GB"
+    default_value_precision: 1
+EOF
+}
+
+# Only in the app, which provides phone.json; the Termux package has no supla-device-linux.
+phone_device_available() { [ -n "${SUPLADROID_APP:-}" ] && command -v supla-device-linux >/dev/null; }
+
+start_phone_device() {
+	phone_device_available || return 0
+	is_running "supla-device-linux -c $CONF" && return 0
+	write_phone_conf
+	if [ ! -d "$SDR/phone" ]; then
+		mkdir -p "$SDR/phone"
+		# A new device needs device registration switched on in the Cloud; a few minutes is enough.
+		mariadb -u root supla -e "UPDATE supla_user SET iodevice_reg_enabled = UTC_TIMESTAMP() + INTERVAL 10 MINUTE
+			WHERE email = '$USER_EMAIL'" || msg "warning: could not allow registration of the phone device"
+	fi
+	setsid nohup supla-device-linux -c "$CONF/phone.yaml" >> "$LOG/phone-device.log" 2>&1 &
+}
+
 write_web_conf() {
 	cat > "$CONF/php-fpm.conf" <<EOF
 [global]
@@ -213,6 +269,7 @@ start_services() {
 	if ! is_running "supla-scheduler -c $CONF"; then
 		setsid nohup supla-scheduler -c "$CONF/scheduler.cfg" >> "$LOG/supla-scheduler.log" 2>&1 &
 	fi
+	start_phone_device
 }
 
 # CPU time used by our own processes (apps cannot read /proc/stat), in clock ticks.
@@ -265,9 +322,9 @@ write_stats() {
 		up=${up%.*}
 		up=" up=$((up / 86400))d$((up % 86400 / 3600))h"
 	fi
-	printf '%s%s%s ram_free=%dMB swap_used=%dMB services=%d/6 server_starts=%d%s\n' \
+	printf '%s%s%s ram_free=%dMB swap_used=%dMB services=%d/%d server_starts=%d%s\n' \
 		"$(date '+%F %T')" "$up" "$cpu" "$avail" $(((swt - swf) / 1024)) \
-		"$running" "$(grep -c 'Started at' "$LOG/supla-server.log" 2>/dev/null)" "$bat" >> "$LOG/stats.log"
+		"$running" "$(services | wc -l)" "$(grep -c 'Started at' "$LOG/supla-server.log" 2>/dev/null)" "$bat" >> "$LOG/stats.log"
 }
 
 # Replaces cron and supervisord from the Docker images: runs the Cloud periodic
@@ -329,6 +386,7 @@ cmd_stop() {
 	pkill -f "suplad _supervise" 2>/dev/null
 	pkill -f "$CLOUD/bin/console" 2>/dev/null
 	pkill -f "supla-scheduler -c $CONF" 2>/dev/null
+	pkill -f "supla-device-linux -c $CONF" 2>/dev/null
 	pkill -f "supla-server -c $CONF" 2>/dev/null
 	[ -f "$RUN/nginx.pid" ] && kill "$(cat "$RUN/nginx.pid")" 2>/dev/null
 	[ -f "$RUN/php-fpm.pid" ] && kill "$(cat "$RUN/php-fpm.pid")" 2>/dev/null
@@ -342,6 +400,19 @@ cmd_stop() {
 	msg "stopped"
 }
 
+# Name and process pattern of every service.
+services() {
+	cat <<EOF
+mariadb mariadbd
+php-fpm php-fpm: master process
+nginx nginx: master process nginx -p $SDR
+supla-server supla-server -c $CONF
+supla-scheduler supla-scheduler -c $CONF
+supervisor suplad _supervise
+EOF
+	phone_device_available && echo "phone-device supla-device-linux -c $CONF"
+}
+
 cmd_status() {
 	local name pattern
 	while read -r name pattern; do
@@ -350,14 +421,7 @@ cmd_status() {
 		else
 			printf '  %-16s STOPPED\n' "$name"
 		fi
-	done <<EOF
-mariadb mariadbd
-php-fpm php-fpm: master process
-nginx nginx: master process nginx -p $SDR
-supla-server supla-server -c $CONF
-supla-scheduler supla-scheduler -c $CONF
-supervisor suplad _supervise
-EOF
+	done < <(services)
 }
 
 cmd_info() {

@@ -33,7 +33,7 @@ sed -i "s|^TERMUX_APP__PACKAGE_NAME=\"com.termux\"|TERMUX_APP__PACKAGE_NAME=\"$A
 grep -q "^TERMUX_APP__PACKAGE_NAME=\"$APP_PACKAGE\"" "$TP/scripts/properties.sh" || {
 	echo "could not set the package name in termux-packages" >&2; exit 1; }
 
-for p in mariadb libpqxx supla-core supladroid; do
+for p in mariadb libpqxx supla-core supla-device-linux supladroid; do
 	rm -rf "${TP:?}/packages/$p"
 	cp -r "$ROOT/packages/$p" "$TP/packages/$p"
 done
@@ -49,7 +49,7 @@ grep -q -- "--without-heif" "$TP/packages/libgd/build.sh" || { echo "libgd recip
 
 cd "$TP"
 # Without -I: nothing comes from the Termux repository, everything is built for our path.
-./scripts/run-docker.sh ./build-package.sh -a aarch64 termux-exec
+./scripts/run-docker.sh ./build-package.sh -a aarch64 termux-exec supla-device-linux
 # The supladroid package is small and its script changes without a version bump during work.
 ./scripts/run-docker.sh ./build-package.sh -a aarch64 supladroid
 ./scripts/run-docker.sh ./build-package.sh -a aarch64 -f supladroid
@@ -66,7 +66,7 @@ echo "$CLOUD_SHA1  $CLOUD_TAR" | sha1sum -c --quiet
 
 mkdir -p "$WORK/bootstrap"
 python3 "$ROOT/scripts/make-bootstrap.py" --cloud "$CLOUD_TAR" "$TP/output" "/data/data/$APP_PACKAGE/files/usr" \
-	"$WORK/bootstrap/bootstrap-aarch64.zip" supladroid termux-exec
+	"$WORK/bootstrap/bootstrap-aarch64.zip" supladroid termux-exec supla-device-linux
 
 # From clean: incremental packaging keeps old copies of the 80 MB zip inside the APK.
 TASKS=("$@")

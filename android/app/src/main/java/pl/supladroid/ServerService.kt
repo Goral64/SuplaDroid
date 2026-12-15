@@ -7,17 +7,23 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.LinkProperties
 import android.net.Network
 import android.net.wifi.WifiManager
+import android.os.BatteryManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.StatFs
+import java.io.File
 import java.net.Inet4Address
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.Timer
+import kotlin.concurrent.fixedRateTimer
 
 /** Keeps the SUPLA server running: unpacks the programs, sets them up and starts them with suplad. */
 class ServerService : Service() {
@@ -37,6 +43,7 @@ class ServerService : Service() {
     @Volatile private var running = false
     @Volatile private var stopping = false
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var readingsTimer: Timer? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -77,9 +84,13 @@ class ServerService : Service() {
                     rc = Shell.suplad(paths, "setup", ::log,
                         mapOf("SUPLADROID_EMAIL" to email, "SUPLADROID_PASSWORD" to password))
                 }
-                if (rc == 0) rc = Shell.suplad(paths, "start", ::log)
+                if (rc == 0) {
+                    writePhoneReadings()
+                    rc = Shell.suplad(paths, "start", ::log)
+                }
                 running = rc == 0
                 if (running) {
+                    startReadings()
                     watchNetwork()
                     updateState()
                 } else fail()
@@ -104,6 +115,8 @@ class ServerService : Service() {
                 log("Error: $e")
             }
             running = false
+            readingsTimer?.cancel()
+            readingsTimer = null
             networkCallback?.let { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) }
             networkCallback = null
             releaseLocks()
@@ -145,6 +158,34 @@ class ServerService : Service() {
     private fun log(line: String) {
         val time = SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(Date())
         synchronized(this) { paths.appLog.appendText("$time $line\n") }
+    }
+
+    private fun startReadings() {
+        if (readingsTimer != null) return
+        readingsTimer = fixedRateTimer("phone-readings", daemon = true, initialDelay = 60_000L, period = 60_000L) {
+            try {
+                writePhoneReadings()
+            } catch (e: Exception) {
+                log("Phone readings: $e")
+            }
+        }
+    }
+
+    /** Battery and storage for the phone device; written whole and renamed, so it is never read half done. */
+    private fun writePhoneReadings() {
+        val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return
+        val level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+        val plugged = battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+        val temp = battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10.0
+        val free = StatFs(paths.files.absolutePath).availableBytes / 1e9
+        val json = String.format(Locale.ROOT,
+            "{\"battery\": %d, \"charging\": %d, \"battery_temp\": %.1f, \"free_storage\": %.1f}\n",
+            if (level >= 0 && scale > 0) level * 100 / scale else 0, if (plugged) 1 else 0, temp, free)
+        paths.phoneJson.parentFile!!.mkdirs()
+        val tmp = File(paths.phoneJson.path + ".tmp")
+        tmp.writeText(json)
+        tmp.renameTo(paths.phoneJson)
     }
 
     /** The phone address shown to the user; suplad follows address changes on its own. */
