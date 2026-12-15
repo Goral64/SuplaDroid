@@ -1,0 +1,107 @@
+diff --git a/supla-server/src/ipc/abstract_action_command.cpp b/supla-server/src/ipc/abstract_action_command.cpp
+index 897ab36ea..903e4015e 100644
+--- a/supla-server/src/ipc/abstract_action_command.cpp
++++ b/supla-server/src/ipc/abstract_action_command.cpp
+@@ -41,6 +41,8 @@ const string supla_abstract_action_command::get_command_name(void) {
+       return "ACTION-TURN-ON:";
+     case ACTION_TURN_OFF:
+       return "ACTION-TURN-OFF:";
++    case ACTION_TURN_OFF_WITH_DURATION:
++      return "ACTION-TURN-OFF-WITH-DURATION:";
+     case ACTION_TOGGLE:
+       return "ACTION-TOGGLE:";
+     case ACTION_STOP:
+@@ -185,6 +187,23 @@ void supla_abstract_action_command::on_command_match(const char *params) {
+     return;
+   }
+ 
++  if (action == ACTION_TURN_OFF_WITH_DURATION) {
++    unsigned int duration_ms = 0;
++
++    sscanf(params, "%i,%i,%i,%u", &user_id, &device_id, &channel_id,
++           &duration_ms);
++
++    if (user_id && device_id && channel_id && duration_ms) {
++      bool result = action_turn_off_with_duration(user_id, device_id,
++                                                  channel_id, duration_ms);
++      _send_result(result, channel_id);
++    } else {
++      send_result("UNKNOWN:", channel_id);
++    }
++
++    return;
++  }
++
+   if (action == ACTION_HVAC_SET_TEMPERATURE) {
+     int temperature = 0;
+ 
+diff --git a/supla-server/src/ipc/abstract_action_command.h b/supla-server/src/ipc/abstract_action_command.h
+index 19101f6ed..2c20e7403 100644
+--- a/supla-server/src/ipc/abstract_action_command.h
++++ b/supla-server/src/ipc/abstract_action_command.h
+@@ -41,6 +41,11 @@ class supla_abstract_action_command : public supla_abstract_ipc_command {
+                                  const char *google_request_id) = 0;
+   virtual bool action_turn_on(int user_id, int device_id, int channel_id) = 0;
+   virtual bool action_turn_off(int user_id, int device_id, int channel_id) = 0;
++  virtual bool action_turn_off_with_duration(int user_id, int device_id,
++                                             int channel_id,
++                                             unsigned int duration_ms) {
++    return false;
++  }
+   virtual bool action_toggle(int user_id, int device_id, int channel_id) = 0;
+   virtual bool action_stop(int user_id, int device_id, int channel_id) = 0;
+   virtual bool action_up_or_stop(int user_id, int device_id,
+diff --git a/supla-server/src/ipc/action_command.cpp b/supla-server/src/ipc/action_command.cpp
+index 71a048fb2..8969ea42e 100644
+--- a/supla-server/src/ipc/action_command.cpp
++++ b/supla-server/src/ipc/action_command.cpp
+@@ -86,6 +86,22 @@ bool supla_action_command::action_turn_off(int user_id, int device_id,
+   return false;
+ }
+ 
++// Off for a while: the device counts the time itself and turns back on, also
++// when it loses the connection to the server in the meantime.
++bool supla_action_command::action_turn_off_with_duration(
++    int user_id, int device_id, int channel_id, unsigned int duration_ms) {
++  shared_ptr<supla_device> device =
++      supla_user::get_device(user_id, device_id, channel_id);
++  if (device != nullptr) {
++    call_before(device, channel_id);
++
++    device->get_channels()->timer_arm(get_caller(), channel_id, 0, 1, 0,
++                                      duration_ms);
++    return true;
++  }
++  return false;
++}
++
+ bool supla_action_command::action_toggle(int user_id, int device_id,
+                                          int channel_id) {
+   shared_ptr<supla_device> device =
+diff --git a/supla-server/src/ipc/action_command.h b/supla-server/src/ipc/action_command.h
+index 5d164468b..edacb6ba1 100644
+--- a/supla-server/src/ipc/action_command.h
++++ b/supla-server/src/ipc/action_command.h
+@@ -35,6 +35,9 @@ class supla_action_command : public supla_abstract_action_command {
+                                  const char *google_request_id);
+   virtual bool action_turn_on(int user_id, int device_id, int channel_id);
+   virtual bool action_turn_off(int user_id, int device_id, int channel_id);
++  virtual bool action_turn_off_with_duration(int user_id, int device_id,
++                                             int channel_id,
++                                             unsigned int duration_ms);
+   virtual bool action_toggle(int user_id, int device_id, int channel_id);
+   virtual bool action_stop(int user_id, int device_id, int channel_id);
+   virtual bool action_up_or_stop(int user_id, int device_id, int channel_id);
+diff --git a/supla-server/src/ipc/ipc_ctrl.cpp b/supla-server/src/ipc/ipc_ctrl.cpp
+index a22fd9dcb..b62dbdbb6 100644
+--- a/supla-server/src/ipc/ipc_ctrl.cpp
++++ b/supla-server/src/ipc/ipc_ctrl.cpp
+@@ -135,6 +135,8 @@ supla_ipc_ctrl::supla_ipc_ctrl(
+   add_command(new supla_action_command(socket_adapter, ACTION_TURN_ON));
+   add_command(new supla_action_cg_command(socket_adapter, ACTION_TURN_OFF));
+   add_command(new supla_action_command(socket_adapter, ACTION_TURN_OFF));
++  add_command(
++      new supla_action_command(socket_adapter, ACTION_TURN_OFF_WITH_DURATION));
+   add_command(new supla_action_cg_command(socket_adapter, ACTION_TOGGLE));
+   add_command(new supla_action_command(socket_adapter, ACTION_TOGGLE));
+   add_command(new supla_action_cg_command(socket_adapter, ACTION_STOP));

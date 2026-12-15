@@ -176,6 +176,93 @@ name_phone_channels() {
 	touch "$SDR/phone/named"
 }
 
+# The phone's charger in a SUPLA socket on this server: off when the battery is full, on when
+# it runs low. The socket is turned off only for a while and counts that time itself, so if
+# this phone or the server stops, the socket turns the charger back on by itself.
+CHARGER_OFF_MS=3600000
+CHARGER_REARM_SEC=1200
+
+# One command to supla-server over its control socket, as the Cloud does it.
+server_ctl() {
+	php -r '$s = @stream_socket_client("unix://" . $argv[1], $no, $err, 5);
+		if (!$s) exit(1);
+		fread($s, 4096);
+		fwrite($s, $argv[2] . "\n");
+		echo trim(fread($s, 4096));' "$SOCKET" "$1"
+}
+
+battery_level() {
+	local level
+	if [ -r "$RUN/phone.json" ]; then
+		level=$(sed -n 's/.*"battery": *\([0-9]*\).*/\1/p' "$RUN/phone.json")
+	elif [ -r /sys/class/power_supply/battery/capacity ]; then
+		level=$(cat /sys/class/power_supply/battery/capacity 2>/dev/null)
+	fi
+	[ -n "$level" ] && echo "$level"
+}
+
+# Switches that can carry the charger: on/off sockets and light switches.
+charger_candidates() {
+	mariadb -u root -N -B --default-character-set=utf8mb4 supla -e "SELECT c.id,
+		IFNULL(NULLIF(c.caption, ''), CONCAT('ID', c.id)), d.name
+		FROM supla_dev_channel c JOIN supla_iodevice d ON d.id = c.iodevice_id
+		WHERE c.func IN (130, 140) ORDER BY d.name, c.channel_number"
+}
+
+charger_step() {
+	[ -f "$CONF/charger" ] || return 0
+	local CHANNEL='' OFF_AT=80 ON_AT=40 level ids state now armed=0
+	. "$CONF/charger"
+	[ -n "$CHANNEL" ] || return 0
+	level=$(battery_level) || return 0
+	ids=$(mariadb -u root -N -B supla -e "SELECT CONCAT(d.user_id, ',', d.id, ',', c.id)
+		FROM supla_dev_channel c JOIN supla_iodevice d ON d.id = c.iodevice_id WHERE c.id = $CHANNEL")
+	[ -n "$ids" ] || return 0
+	now=$(date +%s)
+	[ -f "$RUN/charger-armed" ] && armed=$(cat "$RUN/charger-armed")
+	if [ "$level" -le "$ON_AT" ]; then
+		# Low: back on, if we had turned it off.
+		[ "$armed" -gt 0 ] || return 0
+		state=$(server_ctl "ACTION-TURN-ON:$ids")
+		case "$state" in OK:*) rm -f "$RUN/charger-armed"; echo "charger on at $level%" ;; esac
+	elif [ "$level" -ge "$OFF_AT" ] || [ "$armed" -gt 0 ]; then
+		# Full, or on the way down from full: keep it off, renewing the time before it runs out.
+		[ $((now - armed)) -ge "$CHARGER_REARM_SEC" ] || return 0
+		state=$(server_ctl "ACTION-TURN-OFF-WITH-DURATION:$ids,$CHARGER_OFF_MS")
+		case "$state" in
+			OK:*) [ "$armed" -gt 0 ] || echo "charger off at $level%"; echo "$now" > "$RUN/charger-armed" ;;
+			*) echo "suplad: warning: charger socket did not answer ($state)" ;;
+		esac
+	fi
+}
+
+cmd_charger() {
+	case "${1:-}" in
+		'') if [ -f "$CONF/charger" ]; then cat "$CONF/charger"; else echo "off"; fi
+			echo "battery: $(battery_level || echo unknown)%" ;;
+		list) charger_candidates ;;
+		off)
+			if [ -f "$CONF/charger" ] && [ -f "$RUN/charger-armed" ]; then
+				local CHANNEL='' ids
+				. "$CONF/charger"
+				ids=$(mariadb -u root -N -B supla -e "SELECT CONCAT(d.user_id, ',', d.id, ',', c.id)
+					FROM supla_dev_channel c JOIN supla_iodevice d ON d.id = c.iodevice_id WHERE c.id = $CHANNEL")
+				[ -n "$ids" ] && server_ctl "ACTION-TURN-ON:$ids" >/dev/null
+			fi
+			rm -f "$CONF/charger" "$RUN/charger-armed"
+			msg "charger control off" ;;
+		*)
+			local channel=$1 off_at=${2:-80} on_at=${3:-40}
+			case "$channel$off_at$on_at" in *[!0-9]*) die "usage: suplad charger <channel id> [off at %] [on at %]" ;; esac
+			[ "$on_at" -ge 20 ] && [ "$off_at" -le 100 ] && [ "$on_at" -lt "$off_at" ] ||
+				die "the thresholds need 20 <= on < off <= 100"
+			charger_candidates | cut -f1 | grep -qx "$channel" || die "channel $channel is not an on/off switch"
+			printf 'CHANNEL=%s\nOFF_AT=%s\nON_AT=%s\n' "$channel" "$off_at" "$on_at" > "$CONF/charger"
+			rm -f "$RUN/charger-armed"
+			msg "charger control on: channel $channel, off at $off_at%, on at $on_at%" ;;
+	esac
+}
+
 # Only in the app, which provides phone.json; the Termux package has no supla-device-linux.
 phone_device_available() { [ -n "${SUPLADROID_APP:-}" ] && command -v supla-device-linux >/dev/null; }
 
@@ -368,6 +455,7 @@ supervise() {
 		sync_ip
 		start_services
 		name_phone_channels
+		(charger_step) || echo "suplad: warning: charger control failed"
 		if [ $((SECONDS - ${last_stats:--3600})) -ge 3600 ]; then
 			# In a subshell, so a failed measurement never stops the supervisor.
 			(write_stats) || echo "suplad: warning: stats failed"
@@ -518,6 +606,11 @@ ask_account() {
 
 cmd_setup() {
 	[ "$(uname -m)" = "aarch64" ] || die "only 64-bit ARM phones (aarch64) are supported"
+	# Installs from before 0.2.0 have no setup-done; the Cloud tables in the database show they were
+	# set up completely. Without this, updating one through install.sh would ask for an account again.
+	if [ ! -f "$CONF/setup-done" ] && [ -f "$CONF/secrets" ] && [ -f "$PREFIX/var/lib/mysql/supla/supla_user.frm" ]; then
+		touch "$CONF/setup-done"
+	fi
 	# setup-done is written at the very end, so a setup that broke off runs again.
 	if [ -f "$CONF/setup-done" ] && [ "${1:-}" != "--force" ]; then
 		msg "already configured. Start with: suplad start"
@@ -737,6 +830,9 @@ Usage: suplad <command>
                   supervisor, php-fpm, nginx-error, mariadb, stats (hourly health)
   backup [file]   save the database and settings to one file
   restore <file>  set up from a backup (SuplaDroid, or SuplaOS without a password)
+  charger [list | <channel id> [off at %] [on at %] | off]
+                  turn the phone's charger in a SUPLA socket off when the battery
+                  is full (default 80%) and on when it runs low (default 40%)
   boot            start automatically after phone restart (Termux:Boot)
   uninstall       delete database and settings
 EOF
@@ -751,6 +847,7 @@ case "${1:-}" in
 	info) cmd_info ;;
 	logs) shift; cmd_logs "$@" ;;
 	boot) cmd_boot ;;
+	charger) shift; load_secrets; cmd_charger "$@" ;;
 	backup) shift; cmd_backup "$@" ;;
 	restore) shift; cmd_restore "$@" ;;
 	uninstall) cmd_uninstall ;;

@@ -11,22 +11,31 @@ telefonach, dlatego szukam chętnych do testów.
 
 ## Aplikacja (APK)
 
-1. Na telefonie pobierz [SuplaDroid-0.2.5.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.2.5/SuplaDroid-0.2.5.apk).
+1. Na telefonie pobierz [SuplaDroid-0.3.0.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.3.0/SuplaDroid-0.3.0.apk).
 2. Otwórz pobrany plik. Android zapyta, czy pozwolić przeglądarce instalować aplikacje. Zezwól i wróć do
    instalacji. Jeśli pojawi się ostrzeżenie Play Protect, wybierz „Zainstaluj mimo to”. Komunikat, że
    aplikacja nie jest zgodna z telefonem, oznacza 32-bitowego Androida albo Androida starszego niż 7: na
-   takim telefonie SuplaDroid nie ruszy.
+   takim telefonie SuplaDroid nie ruszy. Nie ruszy też Android na komputerze (Windows, emulatory), bo
+   programy serwera są tylko na procesory ARM.
 3. Uruchom SuplaDroid. Pierwszy ekran pokazuje, czy telefon się nada (RAM i wolne miejsce). Dalej podajesz
    e-mail i hasło do konta, zezwalasz na pracę w tle i aplikacja zakłada serwer. Trwa to 1–3 minuty.
 4. Na końcu zobaczysz adres telefonu i Clouda, np. `http://192.168.1.50:8080`. Otwórz go w przeglądarce
    na komputerze i zaloguj się.
 
 Serwer sam startuje po restarcie telefonu. O nowej wersji aplikacja powie sama i pobierze ją jednym
-przyciskiem, dane zostają. „Otwórz” przy adresie Clouda otwiera go w przeglądarce na telefonie, a w menu „Więcej” są kopia zapasowa, dziennik, raporty i ręczne sprawdzenie aktualizacji.
+przyciskiem, dane zostają. „Otwórz” przy adresie Clouda otwiera go w przeglądarce na telefonie, a w menu „Więcej” są kopia zapasowa, ładowarka w gniazdku, dziennik, raporty i ręczne sprawdzenie aktualizacji.
 Odinstalowanie aplikacji usuwa wszystko, razem z bazą.
 
 W Cloudzie pojawia się też urządzenie „SuplaDroid (host)”, czyli sam telefon: poziom baterii, ładowanie,
-temperatura baterii i wolne miejsce. Przyda się np. do sterowania gniazdkiem z ładowarką.
+temperatura baterii i wolne miejsce.
+
+Telefon pracuje całą dobę na ładowarce, a bateria trzymana ciągle na 100% szybciej się zużywa i puchnie.
+Jeśli ładowarka jest w gniazdku SUPLA połączonym z tym serwerem, wybierz je w menu „Więcej” → „Ładowarka
+w gniazdku SUPLA”. SuplaDroid wyłącza gniazdko przy 80% baterii i włącza przy 40%. Wyłącza je zawsze
+tylko na godzinę i przedłuża to, dopóki bateria nie spadnie, a gniazdko odlicza ten czas samo. Gdy telefon
+albo serwer przestanie działać, gniazdko po godzinie samo włączy ładowarkę, nawet po zaniku prądu w
+międzyczasie. W ustawieniach gniazdka ustaw stan po włączeniu zasilania na włączony. Sprawdzone na Zamel
+SGW-01; gniazdka z GUI-Generic i SuplaDeviceGUI powinny działać tak samo.
 
 W menu „Więcej” jest przycisk „Zrób kopię zapasową”: baza, hasła i ustawienia w jednym pliku,
 który zapisujesz gdzie chcesz (Pobrane, dysk Google). Na nowym telefonie, albo po ponownej instalacji,
@@ -56,7 +65,8 @@ Dalej opisuję wersję w Termuksie. Rozdziały o urządzeniach, aplikacji SUPLA 
 - SUPLA Cloud (oficjalne wydanie z GitHuba SUPLA; aplikacja ma go w środku, wersja w Termuksie pobiera
   go przy instalacji),
 - supla-server i supla-scheduler z [supla-core](https://github.com/SUPLA/supla-core), skompilowane pod
-  Androida,
+  Androida, z kilkoma drobnymi poprawkami (w [`packages/supla-core`](packages/supla-core); jedna dodaje
+  polecenie „wyłącz na czas” dla włączników, potrzebne do sterowania ładowarką),
 - MariaDB 11.8, PHP, nginx z repozytorium Termuksa (w aplikacji skompilowane tak samo).
 
 Na telefonie działa to tak samo jak instalacja z
@@ -137,6 +147,7 @@ suplad logs        # ostatnie wpisy z logu supla-server
 suplad logs stats  # pomiary zapisywane co godzinę (procesor, pamięć, usługi, bateria)
 suplad backup      # kopia bazy i ustawień do jednego pliku
 suplad restore P   # przywróć z kopii (SuplaDroid albo SuplaOS bez hasła)
+suplad charger N   # ładowarka w gniazdku o ID kanału N (suplad charger list - lista, off - wyłącz)
 suplad boot        # uruchamiaj po restarcie telefonu (potrzebna aplikacja Termux:Boot)
 suplad uninstall   # usuń bazę i ustawienia
 ```

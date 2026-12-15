@@ -11,11 +11,12 @@ so I am looking for testers.
 
 ## The app (APK)
 
-1. On the phone, download [SuplaDroid-0.2.5.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.2.5/SuplaDroid-0.2.5.apk).
+1. On the phone, download [SuplaDroid-0.3.0.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.3.0/SuplaDroid-0.3.0.apk).
 2. Open the downloaded file. Android asks whether the browser may install apps. Allow it and go back to
    the installation. If Play Protect warns you, choose "Install anyway". A message that the app is not
    compatible with the phone means a 32-bit Android or an Android older than 7: SuplaDroid will not run
-   on that phone.
+   on that phone. Nor will it run on Android on a PC (Windows, emulators): the server programs are for ARM
+   processors only.
 3. Start SuplaDroid. The first screen shows whether the phone is up to it (RAM and free space). Then you
    enter the e-mail and password for the account, allow background work, and the app sets up the server.
    That takes 1-3 minutes.
@@ -23,11 +24,18 @@ so I am looking for testers.
    on your computer and log in.
 
 The server starts by itself after a phone restart. The app tells you about a new version and downloads
-it with one button; the data stays. "Open" next to the Cloud address opens it in the phone's browser, and the "More" menu has the backup, the log, the reports and a manual update check. Uninstalling the app removes everything, the database included.
+it with one button; the data stays. "Open" next to the Cloud address opens it in the phone's browser, and the "More" menu has the backup, the charger in a socket, the log, the reports and a manual update check. Uninstalling the app removes everything, the database included.
 
 The Cloud also shows a device called "SuplaDroid (host)", which is the phone itself: battery level,
-charging, battery temperature and free space. Handy, for example, to control a smart plug with the
-charger.
+charging, battery temperature and free space.
+
+The phone runs on the charger day and night, and a battery kept at 100% all the time wears out and swells
+sooner. If the charger is in a SUPLA socket connected to this server, choose it in "More" → "Charger in a
+SUPLA socket". SuplaDroid turns the socket off at 80% battery and on at 40%. It only ever turns it off for
+an hour, renewed until the battery runs down, and the socket counts that time itself. If the phone or the
+server stops, the socket turns the charger back on after that hour, even after a power cut in between. In
+the socket's settings, set the state after power-up to on. Tested on a Zamel SGW-01; sockets with
+GUI-Generic and SuplaDeviceGUI should work the same way.
 
 The "More" menu has a "Make a backup" button: the database, passwords and settings in one file that you save
 wherever you like (Downloads, Google Drive). On a new phone, or after installing again, choose "Restore
@@ -58,7 +66,8 @@ limitations apply to both.
 - SUPLA Cloud (the official release from SUPLA's GitHub; the app has it inside, the Termux version
   downloads it during setup),
 - supla-server and supla-scheduler from [supla-core](https://github.com/SUPLA/supla-core), compiled for
-  Android,
+  Android, with a few small fixes (in [`packages/supla-core`](packages/supla-core); one adds the "turn off
+  for a while" command for switches, needed for the charger control),
 - MariaDB 11.8, PHP and nginx from the Termux repository (built the same way for the app).
 
 It works like an installation from [supla-docker](https://github.com/SUPLA/supla-docker): you log in to the
@@ -139,6 +148,7 @@ suplad logs        # last supla-server log lines
 suplad logs stats  # hourly measurements (CPU, memory, services, battery)
 suplad backup      # database and settings to one file
 suplad restore F   # set up from a backup (SuplaDroid, or SuplaOS without a password)
+suplad charger N   # charger in the socket with channel ID N (suplad charger list, off to stop)
 suplad boot        # start after phone restart (needs the Termux:Boot app)
 suplad uninstall   # delete database and settings
 ```

@@ -118,4 +118,13 @@
     <string name="backup_text">The database, passwords and settings in one file. Keep it somewhere safe; on a new phone the setup wizard brings everything back from it.</string>
     <string name="log_title">Log</string>
     <string name="status_open">Open</string>
+    <string name="phone_x86">Android %1$s on an x86 processor (a PC, Windows or an emulator). SuplaDroid runs only on phones and tablets with an ARM processor; on a PC use SuplaOS or supla-docker.</string>
+    <string name="charger_title">Charger in a SUPLA socket</string>
+    <string name="charger_text">This phone\'s charger in a SUPLA socket connected to this server: SuplaDroid turns it off at 80% battery and on at 40%. The socket is only ever turned off for an hour, so if the server stops, it turns the charger back on by itself. In the socket, set the state after power-up to on.</string>
+    <string name="charger_none">Not used.</string>
+    <string name="charger_on">Socket: %1$s. Off at 80%%, on at 40%%.</string>
+    <string name="charger_pick">Choose socket</string>
+    <string name="charger_pick_title">Socket with the charger</string>
+    <string name="charger_off">Stop using it</string>
+    <string name="charger_empty">No on/off socket on this server yet. Add one in the Cloud first and set its function to power switch.</string>
 </resources>

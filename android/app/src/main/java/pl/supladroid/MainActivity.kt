@@ -57,6 +57,9 @@ class MainActivity : Activity() {
     /** Size of the log when the install started, so old runs do not count as progress. */
     private var logStart = 0L
     private var showLog = false
+    // Charger control: null while unknown, "" when off, otherwise the socket's name.
+    @Volatile private var chargerName: String? = null
+    @Volatile private var chargerBusy = false
     @Volatile private var services: List<Pair<String, Boolean>> = emptyList()
     private var lastServicesCheck = 0L
 
@@ -176,7 +179,11 @@ class MainActivity : Activity() {
             row.addView(Ui.body(this, text), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             plate.addView(row, Ui.lp(this, 12f))
         }
-        line(Ui.Lamp.ON, getString(R.string.phone_android, Build.VERSION.RELEASE))
+        // Android on a PC (Windows, emulators) runs ARM apps through a translator: the app opens,
+        // but the server programs are ARM and do not start there.
+        val arm = Build.SUPPORTED_ABIS.firstOrNull() == "arm64-v8a"
+        if (arm) line(Ui.Lamp.ON, getString(R.string.phone_android, Build.VERSION.RELEASE))
+        else line(Ui.Lamp.BAD, getString(R.string.phone_x86, Build.VERSION.RELEASE))
 
         val memory = ActivityManager.MemoryInfo()
         getSystemService(ActivityManager::class.java).getMemoryInfo(memory)
@@ -198,7 +205,8 @@ class MainActivity : Activity() {
             freeMb >= 1000 -> line(Ui.Lamp.BUSY, getString(R.string.phone_space_low, free))
             else -> line(Ui.Lamp.BAD, getString(R.string.phone_space_bad, free))
         }
-        if (bad) {
+        // On x86 the line above already says it all; "you can still try" would not be true.
+        if (bad && arm) {
             plate.addView(Ui.rule(this), Ui.ruleLp(this, 12f))
             plate.addView(Ui.body(this, getString(R.string.phone_bad), Ui.BAD), Ui.lp(this, 12f))
         }
@@ -575,6 +583,16 @@ class MainActivity : Activity() {
         val backupText = Ui.body(this, "", Ui.MUTED)
         content.addView(backupText, Ui.lp(this, 8f))
 
+        section(content, R.string.charger_title)
+        content.addView(Ui.body(this, getString(R.string.charger_text), Ui.MUTED), Ui.lp(this, 4f))
+        val chargerText = Ui.body(this, "")
+        content.addView(chargerText, Ui.lp(this, 8f))
+        val chargerPick = Ui.quietButton(this, getString(R.string.charger_pick)) { pickCharger() }
+        content.addView(chargerPick, Ui.lp(this, 12f))
+        val chargerOff = Ui.quietButton(this, getString(R.string.charger_off)) { setCharger(listOf("charger", "off")) }
+        content.addView(chargerOff, Ui.lp(this, 10f))
+        loadCharger()
+
         section(content, R.string.log_title)
         val toggle = Ui.quietButton(this, "") { showLog = !showLog; refresh?.invoke() }
         content.addView(toggle, Ui.lp(this, 4f))
@@ -626,6 +644,16 @@ class MainActivity : Activity() {
                 else if (backupNote != 0) getString(backupNote, backupName) else ""
             backupText.visibility = if (backupText.text.isEmpty()) View.GONE else View.VISIBLE
 
+            val charger = chargerName
+            chargerText.text = when {
+                charger == null -> "…"
+                charger.isEmpty() -> getString(R.string.charger_none)
+                else -> getString(R.string.charger_on, charger)
+            }
+            chargerPick.isEnabled = !chargerBusy
+            chargerPick.alpha = if (chargerPick.isEnabled) 1f else 0.4f
+            chargerOff.visibility = if (charger.isNullOrEmpty()) View.GONE else View.VISIBLE
+
             log.visibility = if (showLog) View.VISIBLE else View.GONE
             if (showLog) log.text = readLog(0).lines().filter { it.isNotBlank() }.takeLast(40).joinToString("\n")
             toggle.text = getString(if (showLog) R.string.log_hide else R.string.log_show).uppercase()
@@ -635,6 +663,65 @@ class MainActivity : Activity() {
                 else if (sent == 0L) getString(R.string.reports_none)
                 else getString(R.string.reports_sent, stamp.format(java.util.Date(sent)))
         }
+    }
+
+    /** Sockets that can carry the charger: id, socket name and device name, from suplad. */
+    private fun chargerCandidates(): List<Triple<String, String, String>> {
+        val list = ArrayList<Triple<String, String, String>>()
+        Shell.suplad(paths, listOf("charger", "list"), { line ->
+            val f = line.split('\t')
+            if (f.size >= 3 && f[0].all { it.isDigit() }) list.add(Triple(f[0], f[1], f[2]))
+        })
+        return list
+    }
+
+    private fun loadCharger() {
+        Thread {
+            var channel = ""
+            try {
+                Shell.suplad(paths, "charger", { line ->
+                    if (line.startsWith("CHANNEL=")) channel = line.removePrefix("CHANNEL=").trim()
+                })
+                chargerName = if (channel.isEmpty()) "" else
+                    chargerCandidates().firstOrNull { it.first == channel }?.let { "${it.second} (${it.third})" } ?: "ID$channel"
+            } catch (_: Exception) {
+                chargerName = ""
+            }
+            runOnUiThread { refresh?.invoke() }
+        }.start()
+    }
+
+    private fun pickCharger() {
+        chargerBusy = true
+        refresh?.invoke()
+        Thread {
+            val list = try { chargerCandidates() } catch (_: Exception) { emptyList() }
+            runOnUiThread {
+                chargerBusy = false
+                refresh?.invoke()
+                if (list.isEmpty()) {
+                    android.app.AlertDialog.Builder(this).setMessage(R.string.charger_empty)
+                        .setPositiveButton(android.R.string.ok, null).show()
+                    return@runOnUiThread
+                }
+                android.app.AlertDialog.Builder(this).setTitle(R.string.charger_pick_title)
+                    .setItems(list.map { "${it.second} (${it.third})" }.toTypedArray()) { _, i ->
+                        setCharger(listOf("charger", list[i].first))
+                    }
+                    .setNegativeButton(android.R.string.cancel, null).show()
+            }
+        }.start()
+    }
+
+    private fun setCharger(args: List<String>) {
+        chargerBusy = true
+        chargerName = null
+        refresh?.invoke()
+        Thread {
+            try { Shell.suplad(paths, args, {}) } catch (_: Exception) {}
+            chargerBusy = false
+            loadCharger()
+        }.start()
     }
 
     private fun plateRow(plate: LinearLayout, label: Int): TextView {
