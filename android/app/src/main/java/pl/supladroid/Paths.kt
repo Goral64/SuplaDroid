@@ -35,6 +35,7 @@ class Paths(context: Context) {
         env["TERMUX__HOME"] = home.absolutePath
         env["TERMUX_APP__DATA_DIR"] = files.parentFile!!.absolutePath
         env["SUPLADROID_APP"] = "1"
+        env["SUPLADROID_LANG"] = java.util.Locale.getDefault().language
         val exec = File(prefix, "lib/libtermux-exec.so")
         if (exec.exists()) env["LD_PRELOAD"] = exec.absolutePath
         return env

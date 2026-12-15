@@ -154,6 +154,28 @@ channels:
 EOF
 }
 
+# Names for the phone's channels, once, in the phone's language. Only channels nobody named yet,
+# so a name given in the Cloud stays.
+name_phone_channels() {
+	phone_device_available || return 0
+	[ -f "$SDR/phone/named" ] && return 0
+	local names i count
+	if [ "${SUPLADROID_LANG:-en}" = pl ]; then
+		names=("Bateria" "Ładowanie" "Temperatura baterii" "Wolne miejsce")
+	else
+		names=("Battery" "Charging" "Battery temperature" "Free storage")
+	fi
+	count=$(mariadb -u root -N supla -e "SELECT COUNT(*) FROM supla_dev_channel c
+		JOIN supla_iodevice d ON d.id = c.iodevice_id WHERE d.name = 'SuplaDroid (host)'" 2>/dev/null)
+	[ "${count:-0}" -ge 4 ] || return 0
+	for i in 0 1 2 3; do
+		mariadb -u root --default-character-set=utf8mb4 supla -e "UPDATE supla_dev_channel c
+			JOIN supla_iodevice d ON d.id = c.iodevice_id SET c.caption = '${names[$i]}'
+			WHERE d.name = 'SuplaDroid (host)' AND c.channel_number = $i AND (c.caption IS NULL OR c.caption = '')" || return 0
+	done
+	touch "$SDR/phone/named"
+}
+
 # Only in the app, which provides phone.json; the Termux package has no supla-device-linux.
 phone_device_available() { [ -n "${SUPLADROID_APP:-}" ] && command -v supla-device-linux >/dev/null; }
 
@@ -217,6 +239,10 @@ http {
       include $PREFIX/etc/nginx/fastcgi_params;
       fastcgi_param SCRIPT_FILENAME \$realpath_root\$fastcgi_script_name;
       fastcgi_param DOCUMENT_ROOT \$realpath_root;
+      # The Cloud calls crypto.randomUUID(), which browsers give only to https pages and localhost.
+      # Over plain http on the home network it is missing and some channel pages stay blank.
+      sub_filter '<head>' '<head><script>if(window.crypto&&!crypto.randomUUID)crypto.randomUUID=function(){return"10000000-1000-4000-8000-100000000000".replace(/[018]/g,function(c){return(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16)})}</script>';
+      sub_filter_once on;
       internal;
     }
     location ~ \.php\$ { return 404; }
@@ -341,6 +367,7 @@ supervise() {
 		fi
 		sync_ip
 		start_services
+		name_phone_channels
 		if [ $((SECONDS - ${last_stats:--3600})) -ge 3600 ]; then
 			# In a subshell, so a failed measurement never stops the supervisor.
 			(write_stats) || echo "suplad: warning: stats failed"
@@ -370,6 +397,8 @@ cmd_start() {
 	# In the app, the app itself holds the wake lock.
 	[ -z "${SUPLADROID_APP:-}" ] && command -v termux-wake-lock >/dev/null && termux-wake-lock
 	mkdir -p "$LOG" "$RUN"
+	# Always fresh, so fixes in the web server settings reach existing installs too.
+	write_web_conf
 	start_db
 	[ -f "$CLOUD/.env.local" ] || refresh_cloud
 	sync_ip
