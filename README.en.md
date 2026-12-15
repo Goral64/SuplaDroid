@@ -89,7 +89,7 @@ suplad info        # addresses and account
 suplad stop        # stop
 suplad start       # start
 suplad logs        # last supla-server log lines
-suplad logs stats  # hourly measurements (memory, services, battery)
+suplad logs stats  # hourly measurements (CPU, memory, services, battery)
 suplad boot        # start after phone restart (needs the Termux:Boot app)
 suplad uninstall   # delete database and settings
 ```

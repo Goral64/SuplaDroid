@@ -208,6 +208,20 @@ start_services() {
 	fi
 }
 
+# CPU time used by our own processes (apps cannot read /proc/stat), in clock ticks.
+# cutime/cstime add the finished children, e.g. the Cloud console runs of the supervisor.
+cpu_ticks() {
+	local f line total=0
+	for f in /proc/[0-9]*/stat; do
+		line=$(cat "$f" 2>/dev/null) || continue
+		[ -n "$line" ] || continue
+		# shellcheck disable=SC2086
+		set -- ${line##*) }
+		total=$((total + ${12} + ${13} + ${14} + ${15}))
+	done
+	echo "$total"
+}
+
 # One line of health data for testers: suplad logs stats
 write_stats() {
 	local up="" _ key val unit avail=0 swt=0 swf=0 running bat=""
@@ -229,12 +243,23 @@ write_stats() {
 		[ -n "$cap" ] && bat=" battery=${cap}%"
 		[ -n "$temp" ] && bat="$bat temp=$((temp / 10)).$((temp % 10))C"
 	fi
+	# Average CPU use of SuplaDroid since the previous line, in % of one core.
+	local now ticks prev_now prev_ticks cpu=""
+	now=$(date +%s)
+	ticks=$(cpu_ticks)
+	if read -r prev_now prev_ticks 2>/dev/null < "$RUN/cpu.prev" && [ "$now" -gt "$prev_now" ] &&
+		[ "$ticks" -ge "$prev_ticks" ]; then
+		# Clock ticks are 1/100 s on Android, so ticks per second = % of one core; here in tenths.
+		cpu=$(((ticks - prev_ticks) * 10 / (now - prev_now)))
+		cpu=" cpu=$((cpu / 10)).$((cpu % 10))%"
+	fi
+	echo "$now $ticks" > "$RUN/cpu.prev"
 	if [ -n "$up" ]; then
 		up=${up%.*}
 		up=" up=$((up / 86400))d$((up % 86400 / 3600))h"
 	fi
-	printf '%s%s ram_free=%dMB swap_used=%dMB services=%d/6 server_starts=%d%s\n' \
-		"$(date '+%F %T')" "$up" "$avail" $(((swt - swf) / 1024)) \
+	printf '%s%s%s ram_free=%dMB swap_used=%dMB services=%d/6 server_starts=%d%s\n' \
+		"$(date '+%F %T')" "$up" "$cpu" "$avail" $(((swt - swf) / 1024)) \
 		"$running" "$(grep -c 'Started at' "$LOG/supla-server.log" 2>/dev/null)" "$bat" >> "$LOG/stats.log"
 }
 
@@ -265,7 +290,8 @@ supervise() {
 
 cmd_start() {
 	load_secrets
-	command -v termux-wake-lock >/dev/null && termux-wake-lock
+	# In the app, the app itself holds the wake lock.
+	[ -z "${SUPLADROID_APP:-}" ] && command -v termux-wake-lock >/dev/null && termux-wake-lock
 	mkdir -p "$LOG" "$RUN"
 	start_db
 	sync_ip
@@ -287,13 +313,13 @@ cmd_stop() {
 	pkill -f "supla-server -c $CONF" 2>/dev/null
 	[ -f "$RUN/nginx.pid" ] && kill "$(cat "$RUN/nginx.pid")" 2>/dev/null
 	[ -f "$RUN/php-fpm.pid" ] && kill "$(cat "$RUN/php-fpm.pid")" 2>/dev/null
-	mariadb-admin shutdown 2>/dev/null
+	mariadb-admin -u root shutdown 2>/dev/null
 	local i
 	for i in $(seq 30); do
 		pgrep -f "mariadbd|supla-server -c $CONF|supla-scheduler -c $CONF" >/dev/null || break
 		sleep 1
 	done
-	command -v termux-wake-unlock >/dev/null && termux-wake-unlock
+	[ -z "${SUPLADROID_APP:-}" ] && command -v termux-wake-unlock >/dev/null && termux-wake-unlock
 	msg "stopped"
 }
 
@@ -406,6 +432,13 @@ cmd_setup() {
 	write_server_conf "$ip"
 	echo "$ip" > "$CONF/ip"
 
+	# In Termux the mariadb package does this when it is installed, in the app it is our job.
+	if [ ! -d "$PREFIX/var/lib/mysql/mysql" ]; then
+		msg "initializing the database files"
+		mkdir -p "$PREFIX/var/lib/mysql"
+		mariadb-install-db --user=root --auth-root-authentication-method=normal \
+			--datadir="$PREFIX/var/lib/mysql" >> "$LOG/mariadb.log" 2>&1 || die "mariadb-install-db failed"
+	fi
 	msg "preparing the database"
 	start_db
 	mariadb -u root <<EOF || die "could not create the database"
@@ -446,7 +479,7 @@ cmd_uninstall() {
 	cmd_stop
 	rm -rf "$SDR" "$HOME/.termux/boot/supladroid"
 	start_db && mariadb -u root -e "DROP DATABASE IF EXISTS supla; DROP USER IF EXISTS 'supla'@'127.0.0.1'; DROP USER IF EXISTS 'supla'@'localhost';"
-	mariadb-admin shutdown 2>/dev/null
+	mariadb-admin -u root shutdown 2>/dev/null
 	msg "removed. Packages stay installed: apt remove supladroid supla-core"
 }
 

@@ -10,6 +10,7 @@ TERMUX_PKG_CONFFILES="etc/my.cnf.d/supladroid.cnf"
 
 termux_step_make_install() {
 	install -Dm755 "$TERMUX_PKG_BUILDER_DIR/files/suplad" "$TERMUX_PREFIX/bin/suplad"
-	sed -i "s|@SDR_VERSION@|$TERMUX_PKG_VERSION|" "$TERMUX_PREFIX/bin/suplad"
+	sed -i -e "s|@SDR_VERSION@|$TERMUX_PKG_VERSION|" \
+		-e "s|/data/data/com.termux/files/usr|$TERMUX_PREFIX|g" "$TERMUX_PREFIX/bin/suplad"
 	install -Dm644 "$TERMUX_PKG_BUILDER_DIR/files/supladroid.cnf" "$TERMUX_PREFIX/etc/my.cnf.d/supladroid.cnf"
 }

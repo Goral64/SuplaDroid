@@ -89,7 +89,7 @@ suplad info        # adresy i konto
 suplad stop        # zatrzymaj
 suplad start       # uruchom
 suplad logs        # ostatnie wpisy z logu supla-server
-suplad logs stats  # pomiary zapisywane co godzinę (pamięć, usługi, bateria)
+suplad logs stats  # pomiary zapisywane co godzinę (procesor, pamięć, usługi, bateria)
 suplad boot        # uruchamiaj po restarcie telefonu (potrzebna aplikacja Termux:Boot)
 suplad uninstall   # usuń bazę i ustawienia
 ```
