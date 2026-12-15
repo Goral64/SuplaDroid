@@ -11,7 +11,7 @@ telefonach, dlatego szukam chętnych do testów.
 
 ## Aplikacja (APK)
 
-1. Na telefonie pobierz [SuplaDroid-0.2.0.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.2.0/SuplaDroid-0.2.0.apk).
+1. Na telefonie pobierz [SuplaDroid-0.2.1.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.2.1/SuplaDroid-0.2.1.apk).
 2. Otwórz pobrany plik. Android zapyta, czy pozwolić przeglądarce instalować aplikacje. Zezwól i wróć do
    instalacji. Jeśli pojawi się ostrzeżenie Play Protect, wybierz „Zainstaluj mimo to”. Komunikat, że
    aplikacja nie jest zgodna z telefonem, oznacza 32-bitowego Androida albo Androida starszego niż 7: na
@@ -27,9 +27,24 @@ Odinstalowanie aplikacji usuwa wszystko, razem z bazą.
 W Cloudzie pojawia się też urządzenie „SuplaDroid (host)”, czyli sam telefon: poziom baterii, ładowanie,
 temperatura baterii i wolne miejsce. Przyda się np. do sterowania gniazdkiem z ładowarką.
 
-Jeśli masz już SuplaDroid w Termuksie, przed instalacją aplikacji wpisz tam `suplad stop`, a jeśli
-używasz Termux:Boot, także `rm ~/.termux/boot/supladroid`. Obie wersje używają tych samych portów, więc
-naraz nie zadziałają. Aplikacja nie przejmuje danych z Termuksa, konto zakładasz od nowa.
+Na ekranie aplikacji jest przycisk „Zrób kopię zapasową”: baza, hasła i ustawienia w jednym pliku,
+który zapisujesz gdzie chcesz (Pobrane, dysk Google). Na nowym telefonie, albo po ponownej instalacji,
+w kroku z kontem wybierasz „Przywróć z kopii” i wszystko wraca: konto, urządzenia, harmonogramy.
+Urządzenia łączą się same, jeśli nowy telefon ma ten sam adres IP. Kopię trzymaj w bezpiecznym miejscu,
+bo są w niej hasła.
+
+Tak samo przywrócisz SUPLA Cloud z pełnej kopii [SuplaOS](https://github.com/Goral64/SuplaOS), jeśli
+była zrobiona bez hasła.
+
+Przejście z Termuksa na aplikację:
+
+1. W Termuksie zaktualizuj SuplaDroid (polecenie z instalacji niżej) i wpisz `suplad backup`.
+2. Zatrzymaj serwer w Termuksie: `suplad stop`, a jeśli używasz Termux:Boot, także
+   `rm ~/.termux/boot/supladroid`. Obie wersje używają tych samych portów, więc naraz nie zadziałają.
+3. Zainstaluj aplikację i w kroku z kontem wybierz „Przywróć z kopii”. W oknie wyboru pliku jest pozycja
+   Termux, a w niej plik `supladroid-….tar.gz`.
+
+Gdy wszystko działa, Termux można odinstalować.
 
 Sprawdzone na Galaxy A5 2017 (Android 8), Galaxy A50 (Android 11) i Galaxy A54 (Android 17).
 
@@ -119,6 +134,8 @@ suplad stop        # zatrzymaj
 suplad start       # uruchom
 suplad logs        # ostatnie wpisy z logu supla-server
 suplad logs stats  # pomiary zapisywane co godzinę (procesor, pamięć, usługi, bateria)
+suplad backup      # kopia bazy i ustawień do jednego pliku
+suplad restore P   # przywróć z kopii (SuplaDroid albo SuplaOS bez hasła)
 suplad boot        # uruchamiaj po restarcie telefonu (potrzebna aplikacja Termux:Boot)
 suplad uninstall   # usuń bazę i ustawienia
 ```
@@ -142,7 +159,7 @@ Po restarcie serwer startuje sam po 2–4 minutach. W powiadomieniach pojawia si
 ## Ograniczenia
 
 - Cloud działa po HTTP (bez szyfrowania) i tylko w sieci lokalnej. Nie wystawiaj go do internetu.
-- Nie ma jeszcze kopii zapasowych ani aktualizacji jednym poleceniem.
+- Kopie zapasowe robisz ręcznie, nie ma jeszcze automatycznych.
 - Brak MQTT, powiadomień e-mail i integracji z Google/Alexa (wymagają usług SUPLA i dostępu z zewnątrz).
 - Na razie to zabawa dla chętnych. Nie opieraj na tym ważnych rzeczy w domu.
 

@@ -18,5 +18,8 @@ object Shell {
     }
 
     fun suplad(paths: Paths, command: String, log: (String) -> Unit, extraEnv: Map<String, String> = emptyMap()): Int =
-        run(paths, listOf(File(paths.bin, "bash").absolutePath, paths.suplad.absolutePath, command), log, extraEnv)
+        suplad(paths, listOf(command), log, extraEnv)
+
+    fun suplad(paths: Paths, args: List<String>, log: (String) -> Unit, extraEnv: Map<String, String> = emptyMap()): Int =
+        run(paths, listOf(File(paths.bin, "bash").absolutePath, paths.suplad.absolutePath) + args, log, extraEnv)
 }

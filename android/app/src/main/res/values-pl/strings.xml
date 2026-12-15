@@ -78,4 +78,15 @@
     <string name="service_supervisor">Nadzór</string>
     <string name="service_phone_device">Ten telefon jako urządzenie</string>
     <string name="show_password">Pokaż hasło</string>
+    <string name="restore_text">Przenosisz się z innego SuplaDroid albo z SuplaOS? Wskaż jego kopię zapasową, a konta, urządzenia i ustawienia przejdą razem z nią. Z SuplaOS tylko kopia bez hasła.</string>
+    <string name="restore_pick">Przywróć z kopii</string>
+    <string name="restore_bad">To nie jest kopia SuplaDroid ani SuplaOS (bez hasła).</string>
+    <string name="restore_from_supladroid">Kopia SuplaDroid z %1$s, konto %2$s. Wszystko z niej zostanie odtworzone tutaj.</string>
+    <string name="restore_from_suplaos">Kopia SuplaOS z %1$s. Przejdzie SUPLA Cloud: konta, urządzenia, harmonogramy. Logujesz się jak dotąd.</string>
+    <string name="restore_cancel">Nie przywracaj</string>
+    <string name="backup_make">Zrób kopię zapasową</string>
+    <string name="backup_busy">Robię kopię…</string>
+    <string name="backup_saved">Kopia zapisana: %1$s. Są w niej baza i hasła, trzymaj ją w bezpiecznym miejscu.</string>
+    <string name="backup_not_saved">Kopia nie została zapisana.</string>
+    <string name="backup_failed">Nie udało się zrobić kopii, przyczyna jest w dzienniku.</string>
 </resources>

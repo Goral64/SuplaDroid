@@ -28,6 +28,11 @@ import pl.supladroid.ServerService.Companion.State
  * background work, install); after that it shows the state of the server.
  */
 class MainActivity : Activity() {
+    companion object {
+        private const val REQUEST_BACKUP = 1
+        private const val REQUEST_RESTORE = 2
+    }
+
     private lateinit var paths: Paths
     private val handler = Handler(Looper.getMainLooper())
 
@@ -37,6 +42,16 @@ class MainActivity : Activity() {
     // Kept only while the wizard is open; suplad setup stores what it needs.
     private var email = ""
     private var password = ""
+
+    // A backup picked in the wizard, copied into the app; set up from it instead of a new account.
+    private var restoreFile: File? = null
+    private var restoreInfo: BackupInfo? = null
+    private var restoreError = false
+    // A backup suplad made, waiting for the user to choose where to keep it.
+    private var pendingBackup: File? = null
+    @Volatile private var backupBusy = false
+    private var backupNote = 0
+    private var backupName = ""
 
     /** Size of the log when the install started, so old runs do not count as progress. */
     private var logStart = 0L
@@ -213,8 +228,43 @@ class MainActivity : Activity() {
         }
         content.addView(toggle, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = Ui.dp(this@MainActivity, 6f) })
         content.addView(error, Ui.lp(this, 12f))
+
+        // Or bring everything over from a backup: SuplaDroid, or SuplaOS without a password.
+        val fields = listOf<View>(mail, pass, again, toggle)
+        val restore = Ui.plate(this)
+        val info = restoreInfo
+        if (info != null) {
+            fields.forEach { it.visibility = View.GONE }
+            val row = Ui.row(this)
+            val lamp = Ui.lamp(this)
+            Ui.setLamp(this, lamp, Ui.Lamp.ON)
+            row.addView(lamp)
+            val text = if (info.fromSuplaOs) getString(R.string.restore_from_suplaos, info.created ?: "?")
+                else getString(R.string.restore_from_supladroid, info.created ?: "?", info.account ?: "?")
+            row.addView(Ui.body(this, text), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            restore.addView(row)
+            restore.addView(Ui.quietButton(this, getString(R.string.restore_cancel)) {
+                restoreFile?.delete()
+                restoreFile = null
+                restoreInfo = null
+                show(Screen.ACCOUNT)
+            }, Ui.lp(this, 14f))
+        } else {
+            restore.addView(Ui.body(this, getString(R.string.restore_text), Ui.MUTED))
+            if (restoreError) restore.addView(Ui.label(this, getString(R.string.restore_bad), Ui.BAD), Ui.lp(this, 10f))
+            restore.addView(Ui.quietButton(this, getString(R.string.restore_pick)) {
+                startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQUEST_RESTORE)
+            }, Ui.lp(this, 12f))
+        }
+        content.addView(restore, Ui.lp(this, 24f))
+
         content.addView(Ui.spacer(this, 0f), LinearLayout.LayoutParams(1, 0, 1f))
-        content.addView(Ui.button(this, getString(R.string.next)) {
+        content.addView(Ui.button(this, getString(R.string.next)) button@{
+            if (restoreInfo != null) {
+                show(Screen.BACKGROUND)
+                return@button
+            }
             val problem = when {
                 !Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").matches(mail.text.toString().trim()) -> R.string.error_email
                 pass.text.length < 8 -> R.string.error_password
@@ -263,7 +313,7 @@ class MainActivity : Activity() {
         content.addView(Ui.spacer(this, 0f), LinearLayout.LayoutParams(1, 0, 1f))
         content.addView(Ui.button(this, getString(R.string.install)) {
             logStart = if (paths.appLog.exists()) paths.appLog.length() else 0L
-            startServer(email, password)
+            startServer(email, password, restoreFile)
             show(Screen.PROGRESS)
         }, Ui.lp(this, 24f))
     }
@@ -272,7 +322,8 @@ class MainActivity : Activity() {
 
     private val stages = listOf(
         R.string.stage_programs to listOf("Unpacking the server programs", "replacing the server programs"),
-        R.string.stage_database to listOf("creating a certificate", "initializing the database files", "preparing the database"),
+        R.string.stage_database to listOf("restoring from", "creating a certificate", "initializing the database files",
+            "preparing the database", "restoring the database"),
         R.string.stage_cloud to listOf("initializing the Cloud", "preparing the new Cloud"),
         R.string.stage_services to listOf("setup done, starting", "phone address:"),
     )
@@ -297,9 +348,9 @@ class MainActivity : Activity() {
         val retry = Ui.button(this, getString(R.string.try_again)) {
             when {
                 paths.configured -> startServer(null, null)
-                email.isNotEmpty() && password.isNotEmpty() -> {
+                restoreFile?.exists() == true || (email.isNotEmpty() && password.isNotEmpty()) -> {
                     logStart = if (paths.appLog.exists()) paths.appLog.length() else 0L
-                    startServer(email, password)
+                    startServer(email, password, restoreFile?.takeIf { it.exists() })
                     show(Screen.PROGRESS)
                 }
                 else -> show(Screen.ACCOUNT)
@@ -359,6 +410,11 @@ class MainActivity : Activity() {
         content.addView(log, Ui.lp(this, 20f))
         content.addView(Ui.spacer(this, 0f), LinearLayout.LayoutParams(1, 0, 1f))
 
+        val backup = Ui.quietButton(this, getString(R.string.backup_make)) { makeBackup() }
+        content.addView(backup, Ui.lp(this, 24f))
+        val backupText = Ui.body(this, "", Ui.MUTED)
+        content.addView(backupText, Ui.lp(this, 8f))
+
         val buttons = Ui.row(this)
         val toggle = Ui.quietButton(this, "") {}
         val action = Ui.button(this, "") {}
@@ -366,7 +422,7 @@ class MainActivity : Activity() {
             rightMargin = Ui.dp(this@MainActivity, 12f)
         })
         buttons.addView(action, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        content.addView(buttons, Ui.lp(this, 24f))
+        content.addView(buttons, Ui.lp(this, 12f))
         toggle.setOnClickListener { showLog = !showLog; refresh?.invoke() }
 
         refresh = {
@@ -401,6 +457,12 @@ class MainActivity : Activity() {
             log.visibility = if (showLog) View.VISIBLE else View.GONE
             if (showLog) log.text = readLog(0).lines().filter { it.isNotBlank() }.takeLast(40).joinToString("\n")
             toggle.text = getString(if (showLog) R.string.log_hide else R.string.log_show).uppercase()
+
+            backup.isEnabled = !backupBusy && pendingBackup == null
+            backup.alpha = if (backup.isEnabled) 1f else 0.4f
+            backupText.text = if (backupBusy) getString(R.string.backup_busy)
+                else if (backupNote != 0) getString(backupNote, backupName) else ""
+            backupText.visibility = if (backupText.text.isEmpty()) View.GONE else View.VISIBLE
 
             val busy = state == State.STARTING || state == State.STOPPING
             action.isEnabled = !busy
@@ -471,11 +533,89 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun startServer(email: String?, password: String?) {
+    private fun startServer(email: String?, password: String?, restore: File? = null) {
         val intent = Intent(this, ServerService::class.java).setAction(ServerService.ACTION_START)
-        if (email != null) intent.putExtra(ServerService.EXTRA_EMAIL, email)
-        if (password != null) intent.putExtra(ServerService.EXTRA_PASSWORD, password)
+        if (restore != null) intent.putExtra(ServerService.EXTRA_RESTORE, restore.absolutePath)
+        else {
+            if (email != null) intent.putExtra(ServerService.EXTRA_EMAIL, email)
+            if (password != null) intent.putExtra(ServerService.EXTRA_PASSWORD, password)
+        }
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
+    }
+
+    /** suplad writes the backup inside the app; then the user picks where it goes (Downloads, a drive...). */
+    private fun makeBackup() {
+        backupBusy = true
+        backupNote = 0
+        refresh?.invoke()
+        Thread {
+            var made: File? = null
+            try {
+                Shell.suplad(paths, "backup", { line ->
+                    // Into the same log as the server, so "Show log" tells why a backup failed.
+                    val time = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).format(java.util.Date())
+                    paths.appLog.appendText("$time $line\n")
+                    if (line.startsWith("suplad: backup saved to ")) made = File(line.substringAfter("saved to ").trim())
+                })
+            } catch (_: Exception) {
+            }
+            runOnUiThread {
+                backupBusy = false
+                val file = made?.takeIf { it.exists() }
+                if (file == null) {
+                    backupNote = R.string.backup_failed
+                } else {
+                    pendingBackup = file
+                    startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT)
+                        .addCategory(Intent.CATEGORY_OPENABLE).setType("application/gzip")
+                        .putExtra(Intent.EXTRA_TITLE, file.name), REQUEST_BACKUP)
+                }
+                refresh?.invoke()
+            }
+        }.start()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        val uri = data?.data
+        when (requestCode) {
+            REQUEST_BACKUP -> {
+                val file = pendingBackup ?: return
+                pendingBackup = null
+                backupName = file.name
+                backupNote = R.string.backup_not_saved
+                if (resultCode == RESULT_OK && uri != null) {
+                    try {
+                        contentResolver.openOutputStream(uri)!!.use { out -> file.inputStream().use { it.copyTo(out) } }
+                        backupNote = R.string.backup_saved
+                    } catch (_: Exception) {
+                        backupNote = R.string.backup_failed
+                    }
+                }
+                file.delete()
+                refresh?.invoke()
+            }
+            REQUEST_RESTORE -> {
+                if (resultCode != RESULT_OK || uri == null) return
+                val file = File(filesDir, "restore.tar.gz")
+                Thread {
+                    val info = try {
+                        contentResolver.openInputStream(uri)!!.use { input -> file.outputStream().use { input.copyTo(it) } }
+                        Backup.read(file)
+                    } catch (_: Exception) {
+                        null
+                    }
+                    runOnUiThread {
+                        if (info == null) file.delete()
+                        restoreFile = if (info != null) file else null
+                        restoreInfo = info
+                        restoreError = info == null
+                        show(Screen.ACCOUNT)
+                    }
+                }.start()
+            }
+        }
     }
 
     private fun stopServer() {

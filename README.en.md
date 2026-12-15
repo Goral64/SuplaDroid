@@ -11,7 +11,7 @@ so I am looking for testers.
 
 ## The app (APK)
 
-1. On the phone, download [SuplaDroid-0.2.0.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.2.0/SuplaDroid-0.2.0.apk).
+1. On the phone, download [SuplaDroid-0.2.1.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.2.1/SuplaDroid-0.2.1.apk).
 2. Open the downloaded file. Android asks whether the browser may install apps. Allow it and go back to
    the installation. If Play Protect warns you, choose "Install anyway". A message that the app is not
    compatible with the phone means a 32-bit Android or an Android older than 7: SuplaDroid will not run
@@ -29,9 +29,24 @@ The Cloud also shows a device called "SuplaDroid (host)", which is the phone its
 charging, battery temperature and free space. Handy, for example, to control a smart plug with the
 charger.
 
-If you already run SuplaDroid in Termux, type `suplad stop` there before installing the app, and if you
-use Termux:Boot, also `rm ~/.termux/boot/supladroid`. Both use the same ports, so they cannot run at the
-same time. The app does not take over the data from Termux; you set up the account again.
+The app has a "Make a backup" button: the database, passwords and settings in one file that you save
+wherever you like (Downloads, Google Drive). On a new phone, or after installing again, choose "Restore
+from a backup" in the account step and everything comes back: the account, devices, schedules. Devices
+reconnect by themselves if the new phone has the same IP address. Keep the backup safe, it holds the
+passwords.
+
+The same way you can bring over the SUPLA Cloud from a [SuplaOS](https://github.com/Goral64/SuplaOS) full
+backup made without a password.
+
+Moving from Termux to the app:
+
+1. In Termux, update SuplaDroid (the install command below) and type `suplad backup`.
+2. Stop the server in Termux: `suplad stop`, and if you use Termux:Boot, also
+   `rm ~/.termux/boot/supladroid`. Both use the same ports, so they cannot run at the same time.
+3. Install the app and choose "Restore from a backup" in the account step. The file picker has a Termux
+   entry with the `supladroid-….tar.gz` file in it.
+
+Once everything works, Termux can be uninstalled.
 
 Tested on Galaxy A5 2017 (Android 8), Galaxy A50 (Android 11) and Galaxy A54 (Android 17).
 
@@ -122,6 +137,8 @@ suplad stop        # stop
 suplad start       # start
 suplad logs        # last supla-server log lines
 suplad logs stats  # hourly measurements (CPU, memory, services, battery)
+suplad backup      # database and settings to one file
+suplad restore F   # set up from a backup (SuplaDroid, or SuplaOS without a password)
 suplad boot        # start after phone restart (needs the Termux:Boot app)
 suplad uninstall   # delete database and settings
 ```
@@ -146,7 +163,7 @@ notifications.
 ## Limitations
 
 - The Cloud uses plain HTTP and is meant for the local network only. Do not expose it to the internet.
-- No backups and no one-command updates yet.
+- Backups are made by hand, there are no automatic ones yet.
 - No MQTT, e-mail notifications or Google/Alexa integrations (they need SUPLA services and outside access).
 - For now this is for people who like to tinker. Do not rely on it for important things at home.
 

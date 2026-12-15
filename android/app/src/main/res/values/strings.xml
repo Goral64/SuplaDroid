@@ -79,4 +79,15 @@
     <string name="service_supervisor">Watchdog</string>
     <string name="service_phone_device">This phone as a device</string>
     <string name="show_password">Show password</string>
+    <string name="restore_text">Moving from another SuplaDroid or from SuplaOS? Pick its backup and the accounts, devices and settings come along. From SuplaOS only a backup without a password.</string>
+    <string name="restore_pick">Restore from a backup</string>
+    <string name="restore_bad">That file is not a SuplaDroid or SuplaOS backup (without a password).</string>
+    <string name="restore_from_supladroid">SuplaDroid backup from %1$s, account %2$s. Everything from it will be set up here.</string>
+    <string name="restore_from_suplaos">SuplaOS backup from %1$s. The SUPLA Cloud comes over: accounts, devices, schedules. Log in as before.</string>
+    <string name="restore_cancel">Do not restore</string>
+    <string name="backup_make">Make a backup</string>
+    <string name="backup_busy">Making the backup…</string>
+    <string name="backup_saved">Backup saved: %1$s. It holds the database and passwords, keep it safe.</string>
+    <string name="backup_not_saved">The backup was not saved.</string>
+    <string name="backup_failed">The backup failed, the log says why.</string>
 </resources>

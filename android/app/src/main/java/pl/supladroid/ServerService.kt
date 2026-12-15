@@ -32,6 +32,8 @@ class ServerService : Service() {
         const val ACTION_STOP = "pl.supladroid.STOP"
         const val EXTRA_EMAIL = "email"
         const val EXTRA_PASSWORD = "password"
+        /** A backup file to set up from, instead of a new account. */
+        const val EXTRA_RESTORE = "restore"
         private const val CHANNEL = "server"
         private const val NOTIFICATION_ID = 1
 
@@ -67,12 +69,13 @@ class ServerService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> stop()
-            else -> start(intent?.getStringExtra(EXTRA_EMAIL), intent?.getStringExtra(EXTRA_PASSWORD))
+            else -> start(intent?.getStringExtra(EXTRA_EMAIL), intent?.getStringExtra(EXTRA_PASSWORD),
+                intent?.getStringExtra(EXTRA_RESTORE))
         }
         return START_STICKY
     }
 
-    private fun start(email: String?, password: String?) {
+    private fun start(email: String?, password: String?, restore: String?) {
         paths.stoppedByUser.delete()
         stopping = false
         state = State.STARTING
@@ -84,7 +87,10 @@ class ServerService : Service() {
             try {
                 Bootstrap.install(this, paths, ::log)
                 var rc = 0
-                if (!paths.configured) {
+                if (!paths.configured && restore != null) {
+                    rc = Shell.suplad(paths, listOf("restore", restore), ::log)
+                    if (rc == 0) File(restore).delete()
+                } else if (!paths.configured) {
                     if (email.isNullOrEmpty() || password.isNullOrEmpty()) {
                         log("Enter the e-mail and password for the SUPLA account first.")
                         fail()

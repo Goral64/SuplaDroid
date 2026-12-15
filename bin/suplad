@@ -476,7 +476,9 @@ cmd_setup() {
 	mkdir -p "$CONF/ssl" "$LOG" "$RUN" "$SDR/tmp"
 	chmod 700 "$SDR" "$CONF"
 
-	if [ -n "${SUPLADROID_EMAIL:-}" ] && [ -n "${SUPLADROID_PASSWORD:-}" ]; then
+	if [ -n "${RESTORE_DIR:-}" ]; then
+		: # the account comes with the database from the backup
+	elif [ -n "${SUPLADROID_EMAIL:-}" ] && [ -n "${SUPLADROID_PASSWORD:-}" ]; then
 		ACCOUNT_EMAIL=$SUPLADROID_EMAIL
 		ACCOUNT_PASSWORD=$SUPLADROID_PASSWORD
 	else
@@ -537,16 +539,116 @@ GRANT ALL ON supla.* TO 'supla'@'127.0.0.1';
 GRANT ALL ON supla.* TO 'supla'@'localhost';
 FLUSH PRIVILEGES;
 EOF
+	if [ -n "${RESTORE_DIR:-}" ]; then
+		msg "restoring the database from the backup"
+		mariadb -u root -e "DROP DATABASE IF EXISTS supla;
+			CREATE DATABASE supla CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;" || die "could not empty the database"
+		mariadb -u root supla < "$RESTORE_DIR/dumps/supla.sql" || die "could not load the database from the backup"
+		if [ -z "${USER_EMAIL:-}" ]; then
+			USER_EMAIL=$(mariadb -u root -N supla -e "SELECT email FROM supla_user ORDER BY id LIMIT 1")
+			[ -n "$USER_EMAIL" ] || die "no account in the backup"
+			sed -i "s|^USER_EMAIL=.*|USER_EMAIL=$USER_EMAIL|" "$CONF/secrets"
+		fi
+	fi
 
 	msg "initializing the Cloud (takes about a minute)"
 	rm -rf "$CLOUD/var/cache/"*
 	console supla:initialize || die "supla:initialize failed"
 	console cache:warmup >/dev/null || die "cache:warmup failed"
-	console supla:user:create --if-not-exists "$ACCOUNT_EMAIL" "$ACCOUNT_PASSWORD" || die "could not create the account"
+	if [ -z "${RESTORE_DIR:-}" ]; then
+		console supla:user:create --if-not-exists "$ACCOUNT_EMAIL" "$ACCOUNT_PASSWORD" || die "could not create the account"
+	fi
 
 	touch "$CONF/setup-done"
 	msg "setup done, starting"
 	cmd_start
+}
+
+# A backup is a .tar.gz laid out like a SuplaOS full backup: manifest.json first, the Cloud
+# database in dumps/supla.sql. SuplaDroid adds conf/ (secrets, supla-server certificate) and
+# phone/ (identity of the phone device), so a restore keeps logins and devices as they were.
+cmd_backup() {
+	[ -f "$CONF/secrets" ] || die "nothing to back up yet, run: suplad setup"
+	load_secrets
+	local out=${1:-} dir started=0 tmp="$SDR/tmp/backup" parts="manifest.json conf dumps"
+	if [ -z "$out" ]; then
+		# In Termux the home folder, which other apps can open through the file picker, or
+		# Downloads after termux-setup-storage. In the app it waits until the user saves it somewhere.
+		dir="$HOME"
+		[ -d "$HOME/storage/downloads" ] && dir="$HOME/storage/downloads"
+		[ -n "${SUPLADROID_APP:-}" ] && dir="$SDR/backups"
+		mkdir -p "$dir"
+		out="$dir/supladroid-$(date +%Y%m%d-%H%M%S).tar.gz"
+	fi
+	rm -rf "$tmp"
+	# The backup holds the database password and the account, so only the owner may read any of it.
+	local mask
+	mask=$(umask)
+	umask 077
+	mkdir -p "$tmp/dumps" "$tmp/conf/ssl"
+	db_ping || { start_db; started=1; }
+	mariadb-dump -u root --single-transaction --routines --triggers supla > "$tmp/dumps/supla.sql"
+	local rc=$?
+	[ "$started" = 1 ] && mariadb-admin -u root shutdown 2>/dev/null
+	[ "$rc" = 0 ] || { rm -rf "$tmp"; umask "$mask"; die "could not dump the database"; }
+	cp "$CONF/secrets" "$tmp/conf/"
+	cp "$CONF/ssl/server.crt" "$CONF/ssl/server.key" "$tmp/conf/ssl/"
+	if [ -d "$SDR/phone" ]; then cp -r "$SDR/phone" "$tmp/phone"; parts="$parts phone"; fi
+	cat > "$tmp/manifest.json" <<EOF
+{"format": 1, "app": "supladroid", "version": "$SDR_VERSION", "cloud": "$CLOUD_VERSION",
+ "created": "$(date -u +%Y-%m-%dT%H:%M:%SZ)", "hostname": "supladroid", "addresses": ["$(cat "$CONF/ip" 2>/dev/null)"],
+ "arch": "arm64", "addons": ["supla"], "account": "$USER_EMAIL"}
+EOF
+	# shellcheck disable=SC2086
+	tar czf "$out" -C "$tmp" $parts || { rm -rf "$tmp" "$out"; die "could not write $out"; }
+	umask "$mask"
+	rm -rf "$tmp"
+	msg "backup saved to $out"
+}
+
+# Restores a SuplaDroid backup, or the SUPLA Cloud of an unencrypted SuplaOS full backup.
+cmd_restore() {
+	local file=${1:-} tmp="$SDR/tmp/restore" cloud
+	[ -n "$file" ] && [ -f "$file" ] || die "usage: suplad restore <backup file>"
+	case "$file" in *.age) die "this backup is encrypted; make one without a password" ;; esac
+	if [ -f "$CONF/setup-done" ] && [ "${2:-}" != "--force" ]; then
+		die "this replaces the account and all data here; to go on: suplad restore $file --force"
+	fi
+	rm -rf "$tmp"
+	mkdir -p "$tmp"
+	tar xzf "$file" -C "$tmp" manifest.json 2>/dev/null || die "not a backup (no manifest.json)"
+	grep -q '"format": *1[,}]' "$tmp/manifest.json" || die "unknown backup format"
+	if grep -q '"app": *"supladroid"' "$tmp/manifest.json"; then
+		cloud=$(sed -n 's/.*"cloud": *"\([^"]*\)".*/\1/p' "$tmp/manifest.json")
+		if [ "$(printf '%s\n%s\n' "$cloud" "$CLOUD_VERSION" | sort -V | tail -n1)" != "$CLOUD_VERSION" ]; then
+			die "the backup is from a newer Cloud ($cloud); update SuplaDroid first"
+		fi
+		tar xzf "$file" -C "$tmp" || die "could not unpack the backup"
+	else
+		# SuplaOS: only the Cloud database is taken, settings and the rest stay behind.
+		tar xzf "$file" -C "$tmp" dumps/supla.sql 2>/dev/null || die "no SUPLA Cloud database in this backup"
+	fi
+	[ -s "$tmp/dumps/supla.sql" ] || die "no SUPLA Cloud database in this backup"
+
+	[ -f "$CONF/setup-done" ] && cmd_stop
+	rm -f "$CONF/setup-done"
+	mkdir -p "$CONF/ssl"
+	chmod 700 "$SDR" "$CONF"
+	if [ -f "$tmp/conf/secrets" ]; then
+		install -m 600 "$tmp/conf/secrets" "$CONF/secrets"
+		install -m 644 "$tmp/conf/ssl/server.crt" "$CONF/ssl/server.crt"
+		install -m 600 "$tmp/conf/ssl/server.key" "$CONF/ssl/server.key"
+	else
+		# New passwords for this server; the account e-mail is read from the database after loading it.
+		(umask 077 && printf 'DB_PASSWORD=%s\nAPP_SECRET=%s\nUSER_EMAIL=\n' \
+			"$(gen_secret 32)" "$(gen_secret 64)" > "$CONF/secrets")
+	fi
+	rm -rf "$SDR/phone"
+	[ -d "$tmp/phone" ] && cp -r "$tmp/phone" "$SDR/phone"
+
+	msg "restoring from $(basename "$file")"
+	RESTORE_DIR=$tmp cmd_setup
+	rm -rf "$tmp"
 }
 
 cmd_boot() {
@@ -575,16 +677,18 @@ usage() {
 SuplaDroid $SDR_VERSION - private SUPLA server on an Android phone
 
 Usage: suplad <command>
-  setup        first configuration (account, database, Cloud)
-  start        start everything
-  stop         stop everything
-  restart      stop and start
-  status       show what is running
-  info         addresses and account
-  logs [name]  last log lines: supla-server (default), supla-scheduler,
-               supervisor, php-fpm, nginx-error, mariadb, stats (hourly health)
-  boot         start automatically after phone restart (Termux:Boot)
-  uninstall    delete database and settings
+  setup           first configuration (account, database, Cloud)
+  start           start everything
+  stop            stop everything
+  restart         stop and start
+  status          show what is running
+  info            addresses and account
+  logs [name]     last log lines: supla-server (default), supla-scheduler,
+                  supervisor, php-fpm, nginx-error, mariadb, stats (hourly health)
+  backup [file]   save the database and settings to one file
+  restore <file>  set up from a backup (SuplaDroid, or SuplaOS without a password)
+  boot            start automatically after phone restart (Termux:Boot)
+  uninstall       delete database and settings
 EOF
 }
 
@@ -597,6 +701,8 @@ case "${1:-}" in
 	info) cmd_info ;;
 	logs) shift; cmd_logs "$@" ;;
 	boot) cmd_boot ;;
+	backup) shift; cmd_backup "$@" ;;
+	restore) shift; cmd_restore "$@" ;;
 	uninstall) cmd_uninstall ;;
 	_supervise) load_secrets; supervise ;;
 	*) usage ;;
