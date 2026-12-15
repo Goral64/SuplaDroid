@@ -36,7 +36,7 @@ class MainActivity : Activity() {
     private lateinit var paths: Paths
     private val handler = Handler(Looper.getMainLooper())
 
-    private enum class Screen { WELCOME, ACCOUNT, BACKGROUND, PROGRESS, STATUS }
+    private enum class Screen { WELCOME, ACCOUNT, BACKGROUND, PROGRESS, STATUS, MORE }
     private var screen: Screen? = null
 
     // Kept only while the wizard is open; suplad setup stores what it needs.
@@ -64,7 +64,9 @@ class MainActivity : Activity() {
     private val tick = object : Runnable {
         override fun run() {
             val wanted = wantedScreen()
-            if (wanted != screen && screen != Screen.WELCOME && screen != Screen.ACCOUNT && screen != Screen.BACKGROUND) {
+            val stay = screen == Screen.WELCOME || screen == Screen.ACCOUNT || screen == Screen.BACKGROUND ||
+                (screen == Screen.MORE && wanted == Screen.STATUS)
+            if (wanted != screen && !stay) {
                 show(wanted)
             } else {
                 refresh?.invoke()
@@ -101,6 +103,7 @@ class MainActivity : Activity() {
         when (screen) {
             Screen.ACCOUNT -> show(Screen.WELCOME)
             Screen.BACKGROUND -> show(Screen.ACCOUNT)
+            Screen.MORE -> show(Screen.STATUS)
             else -> @Suppress("DEPRECATION") super.onBackPressed()
         }
     }
@@ -123,6 +126,7 @@ class MainActivity : Activity() {
             Screen.BACKGROUND -> background(content)
             Screen.PROGRESS -> progress(content)
             Screen.STATUS -> status(content)
+            Screen.MORE -> more(content)
         }
         setContentView(ScrollView(this).apply {
             setBackgroundColor(Ui.PAPER)
@@ -389,19 +393,19 @@ class MainActivity : Activity() {
     // --- status -------------------------------------------------------------------------
 
     private fun status(content: LinearLayout) {
+        // App name on the left, the way to everything else on the right.
+        val top = Ui.row(this)
+        top.addView(Ui.label(this, "SuplaDroid ${Updater.installedVersion(this)}"), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        top.addView(Ui.label(this, getString(R.string.more) + "  ›", Ui.INK).apply {
+            val p = Ui.dp(this@MainActivity, 10f)
+            setPadding(p, p, 0, p)
+            setOnClickListener { show(Screen.MORE) }
+        })
+        content.addView(top, Ui.lp(this, -8f))
+
         // A new version on GitHub: shown above everything until it is installed.
-        val update = Ui.plate(this)
-        update.addView(Ui.label(this, getString(R.string.update_title)))
-        val updateText = Ui.body(this, "")
-        update.addView(updateText, Ui.lp(this, 8f))
-        val updateButton = Ui.button(this, getString(R.string.update_install)) {
-            val release = Updater.available ?: return@button
-            Updater.downloadAndInstall(this, release) { runOnUiThread { updateFailed = true; refresh?.invoke() } }
-            updateFailed = false
-            refresh?.invoke()
-        }
-        update.addView(updateButton, Ui.lp(this, 14f))
-        content.addView(update, Ui.lp(this).apply { bottomMargin = Ui.dp(this@MainActivity, 16f) })
+        val update = updatePlate()
+        content.addView(update, Ui.lp(this, 8f).apply { bottomMargin = Ui.dp(this@MainActivity, 8f) })
         Updater.checkNow(this) { runOnUiThread { refresh?.invoke() } }
 
         val plate = Ui.plate(this)
@@ -410,69 +414,46 @@ class MainActivity : Activity() {
         plate.addView(address, Ui.lp(this, 6f))
         val note = Ui.body(this, "", Ui.MUTED)
         plate.addView(note, Ui.lp(this, 4f))
-        val cloud = plateRow(plate, R.string.status_cloud)
-        val openCloud = Ui.quietButton(this, getString(R.string.status_open_cloud)) {
-            val ip = ServerService.address ?: "127.0.0.1"
-            try {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("http://$ip:8080")))
-            } catch (_: Exception) {
+        // "Open" sits on the label line, so it costs no height.
+        plate.addView(Ui.rule(this), Ui.ruleLp(this, 16f))
+        val cloudHead = Ui.row(this)
+        cloudHead.addView(Ui.label(this, getString(R.string.status_cloud)), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        val openCloud = Ui.label(this, getString(R.string.status_open) + "  ›", Ui.INK).apply {
+            val p = Ui.dp(this@MainActivity, 8f)
+            setPadding(p, p, 0, p)
+            setOnClickListener {
+                val ip = ServerService.address ?: "127.0.0.1"
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("http://$ip:8080")))
+                } catch (_: Exception) {
+                }
             }
         }
-        plate.addView(openCloud, Ui.lp(this, 10f))
+        cloudHead.addView(openCloud)
+        plate.addView(cloudHead, Ui.lp(this, 4f))
+        val cloud = Ui.value(this, "—")
+        plate.addView(cloud, Ui.lp(this, 0f))
         val devices = plateRow(plate, R.string.status_devices)
         val account = plateRow(plate, R.string.status_account)
         account.text = accountEmail() ?: "—"
-        content.addView(plate, Ui.lp(this))
+        content.addView(plate, Ui.lp(this, 8f))
 
-        content.addView(Ui.label(this, getString(R.string.status_services)), Ui.lp(this, 28f))
+        content.addView(Ui.label(this, getString(R.string.status_services)), Ui.lp(this, 20f))
         val grid = Ui.column(this)
-        content.addView(grid, Ui.lp(this, 10f))
+        content.addView(grid, Ui.lp(this, 8f))
 
-        content.addView(Ui.label(this, getString(R.string.status_battery)), Ui.lp(this, 24f))
+        val batteryRow = Ui.row(this)
+        batteryRow.addView(Ui.label(this, getString(R.string.status_battery)), LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = Ui.dp(this@MainActivity, 16f) })
         val battery = Ui.value(this, "—")
-        content.addView(battery, Ui.lp(this, 8f))
+        batteryRow.addView(battery)
+        content.addView(batteryRow, Ui.lp(this, 18f))
 
-        val log = logView()
-        content.addView(log, Ui.lp(this, 20f))
-        val shareLog = Ui.quietButton(this, getString(R.string.log_share)) { shareLog() }
-        content.addView(shareLog, Ui.lp(this, 10f))
         content.addView(Ui.spacer(this, 0f), LinearLayout.LayoutParams(1, 0, 1f))
-
-        content.addView(Ui.label(this, getString(R.string.reports_title)), Ui.lp(this, 24f))
-        content.addView(reportsTick(), Ui.lp(this, 4f))
-        val reportNote = Ui.body(this, "", Ui.MUTED)
-        content.addView(reportNote, Ui.lp(this, 4f))
-        val report = logView()
-        val showReport = Ui.quietButton(this, getString(R.string.reports_show)) {
-            if (report.visibility == View.VISIBLE) {
-                report.visibility = View.GONE
-            } else Thread {
-                val text = try {
-                    Reports.build(this, paths, "daily").toString(2)
-                } catch (e: Exception) {
-                    e.toString()
-                }
-                runOnUiThread { report.text = text; report.visibility = View.VISIBLE }
-            }.start()
-        }
-        content.addView(showReport, Ui.lp(this, 10f))
-        content.addView(report, Ui.lp(this, 8f))
-
-        val backup = Ui.quietButton(this, getString(R.string.backup_make)) { makeBackup() }
-        content.addView(backup, Ui.lp(this, 24f))
-        val backupText = Ui.body(this, "", Ui.MUTED)
-        content.addView(backupText, Ui.lp(this, 8f))
-
-        val buttons = Ui.row(this)
-        val toggle = Ui.quietButton(this, "") {}
         val action = Ui.button(this, "") {}
-        buttons.addView(toggle, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-            rightMargin = Ui.dp(this@MainActivity, 12f)
-        })
-        buttons.addView(action, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        content.addView(buttons, Ui.lp(this, 12f))
-        toggle.setOnClickListener { showLog = !showLog; refresh?.invoke() }
+        content.addView(action, Ui.lp(this, 18f))
 
+        val updateRefresh = update.tag as () -> Unit
         refresh = {
             val state = ServerService.state
             val running = state == State.RUNNING
@@ -487,18 +468,8 @@ class MainActivity : Activity() {
             }
             note.visibility = if (note.text.isEmpty()) View.GONE else View.VISIBLE
             cloud.text = if (running && ip != null) "http://$ip:8080" else "—"
-            openCloud.visibility = if (running) View.VISIBLE else View.GONE
-
-            val release = Updater.available
-            update.visibility = if (release != null) View.VISIBLE else View.GONE
-            if (release != null) {
-                updateText.text = when {
-                    updateFailed -> getString(R.string.update_failed)
-                    Updater.downloading -> getString(R.string.update_downloading, release.version)
-                    else -> getString(R.string.update_text, release.version, Updater.installedVersion(this))
-                }
-                updateButton.isEnabled = !Updater.downloading
-            }
+            openCloud.visibility = if (running) View.VISIBLE else View.INVISIBLE
+            updateRefresh()
             devices.text = if (running && ip != null) "$ip  ·  2016 TLS, 2015" else "—"
             battery.text = batteryText() ?: "—"
 
@@ -514,15 +485,140 @@ class MainActivity : Activity() {
                 grid.addView(line, Ui.lp(this, 6f))
             }
 
-            log.visibility = if (showLog) View.VISIBLE else View.GONE
-            shareLog.visibility = log.visibility
-            if (showLog) log.text = readLog(0).lines().filter { it.isNotBlank() }.takeLast(40).joinToString("\n")
-            toggle.text = getString(if (showLog) R.string.log_hide else R.string.log_show).uppercase()
+            val busy = state == State.STARTING || state == State.STOPPING
+            action.isEnabled = !busy
+            action.text = getString(if (running) R.string.stop else R.string.start).uppercase()
+            action.setOnClickListener { if (running) stopServer() else startServer(null, null) }
+        }
+    }
 
-            val sent = Reports.lastSent(this)
-            reportNote.text = if (!Reports.enabled(this)) getString(R.string.reports_off)
-                else if (sent == 0L) getString(R.string.reports_none)
-                else getString(R.string.reports_sent, java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.ROOT).format(java.util.Date(sent)))
+    /** The "new version" plate; its tag is the function that brings it up to date. Hidden when there is none. */
+    private fun updatePlate(): LinearLayout {
+        val update = Ui.plate(this)
+        update.addView(Ui.label(this, getString(R.string.update_title)))
+        val updateText = Ui.body(this, "")
+        update.addView(updateText, Ui.lp(this, 8f))
+        val updateButton = Ui.button(this, getString(R.string.update_install)) {
+            val release = Updater.available ?: return@button
+            Updater.downloadAndInstall(this, release) { runOnUiThread { updateFailed = true; refresh?.invoke() } }
+            updateFailed = false
+            refresh?.invoke()
+        }
+        update.addView(updateButton, Ui.lp(this, 14f))
+        update.tag = {
+            val release = Updater.available
+            update.visibility = if (release != null) View.VISIBLE else View.GONE
+            if (release != null) {
+                updateText.text = when {
+                    updateFailed -> getString(R.string.update_failed)
+                    Updater.downloading -> getString(R.string.update_downloading, release.version)
+                    else -> getString(R.string.update_text, release.version, Updater.installedVersion(this))
+                }
+                updateButton.isEnabled = !Updater.downloading
+                updateButton.alpha = if (updateButton.isEnabled) 1f else 0.4f
+            }
+        }
+        return update
+    }
+
+    // --- more: backup, log, reports, about ----------------------------------------------
+
+    private fun section(content: LinearLayout, title: Int) {
+        content.addView(Ui.rule(this), Ui.ruleLp(this, 28f))
+        content.addView(Ui.label(this, getString(title)), Ui.lp(this, 16f))
+    }
+
+    private fun more(content: LinearLayout) {
+        content.addView(Ui.label(this, "‹  " + getString(R.string.back), Ui.INK).apply {
+            val p = Ui.dp(this@MainActivity, 10f)
+            setPadding(0, p, p, p)
+            setOnClickListener { show(Screen.STATUS) }
+        }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        content.addView(Ui.title(this, getString(R.string.more_title)), Ui.lp(this, 16f))
+
+        // About and updates first: that is what people come here for.
+        section(content, R.string.about_title)
+        val about = Ui.body(this, "")
+        content.addView(about, Ui.lp(this, 8f))
+        var cloudVersion = "…"
+        Thread {
+            val out = StringBuilder()
+            try {
+                Shell.suplad(paths, "_report", { out.append(it) })
+                cloudVersion = org.json.JSONObject(out.toString()).optString("cloud", "?")
+            } catch (_: Exception) {
+                cloudVersion = "?"
+            }
+            runOnUiThread { refresh?.invoke() }
+        }.start()
+        val updateNote = Ui.body(this, "", Ui.MUTED)
+        content.addView(updateNote, Ui.lp(this, 8f))
+        val update = updatePlate()
+        content.addView(update, Ui.lp(this, 12f))
+        val updateRefresh = update.tag as () -> Unit
+        val check = Ui.quietButton(this, getString(R.string.update_check)) {
+            Updater.checkNow(this, force = true) { runOnUiThread { refresh?.invoke() } }
+            refresh?.invoke()
+        }
+        content.addView(check, Ui.lp(this, 12f))
+        content.addView(Ui.quietButton(this, getString(R.string.about_project)) {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Goral64/SuplaDroid")))
+            } catch (_: Exception) {
+            }
+        }, Ui.lp(this, 10f))
+
+        section(content, R.string.backup_title)
+        content.addView(Ui.body(this, getString(R.string.backup_text), Ui.MUTED), Ui.lp(this, 4f))
+        val backup = Ui.quietButton(this, getString(R.string.backup_make)) { makeBackup() }
+        content.addView(backup, Ui.lp(this, 12f))
+        val backupText = Ui.body(this, "", Ui.MUTED)
+        content.addView(backupText, Ui.lp(this, 8f))
+
+        section(content, R.string.log_title)
+        val toggle = Ui.quietButton(this, "") { showLog = !showLog; refresh?.invoke() }
+        content.addView(toggle, Ui.lp(this, 4f))
+        content.addView(Ui.quietButton(this, getString(R.string.log_share)) { shareLog() }, Ui.lp(this, 10f))
+        val log = logView()
+        content.addView(log, Ui.lp(this, 12f))
+
+        section(content, R.string.reports_title)
+        content.addView(reportsTick(), Ui.lp(this, 4f))
+        val reportNote = Ui.body(this, "", Ui.MUTED)
+        content.addView(reportNote, Ui.lp(this, 4f))
+        content.addView(Ui.body(this, getString(R.string.reports_what), Ui.MUTED), Ui.lp(this, 8f))
+        val report = logView()
+        content.addView(Ui.quietButton(this, getString(R.string.reports_show)) {
+            if (report.visibility == View.VISIBLE) {
+                report.visibility = View.GONE
+            } else Thread {
+                val text = try {
+                    Reports.build(this, paths, "daily").toString(2)
+                } catch (e: Exception) {
+                    e.toString()
+                }
+                runOnUiThread { report.text = text; report.visibility = View.VISIBLE }
+            }.start()
+        }, Ui.lp(this, 12f))
+        content.addView(report, Ui.lp(this, 8f))
+        content.addView(Ui.spacer(this, 24f))
+
+        val stamp = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.ROOT)
+        refresh = {
+            about.text = getString(R.string.about_text, Updater.installedVersion(this), cloudVersion,
+                Build.VERSION.RELEASE, "${Build.MANUFACTURER} ${Build.MODEL}")
+            val checked = Updater.lastChecked(this)
+            updateNote.text = when {
+                Updater.checking -> getString(R.string.update_checking)
+                Updater.failed -> getString(R.string.update_check_failed)
+                Updater.available != null -> ""
+                checked == 0L -> getString(R.string.update_never)
+                else -> getString(R.string.update_latest, stamp.format(java.util.Date(checked)))
+            }
+            updateNote.visibility = if (updateNote.text.isEmpty()) View.GONE else View.VISIBLE
+            updateRefresh()
+            check.isEnabled = !Updater.checking
+            check.alpha = if (check.isEnabled) 1f else 0.4f
 
             backup.isEnabled = !backupBusy && pendingBackup == null
             backup.alpha = if (backup.isEnabled) 1f else 0.4f
@@ -530,10 +626,14 @@ class MainActivity : Activity() {
                 else if (backupNote != 0) getString(backupNote, backupName) else ""
             backupText.visibility = if (backupText.text.isEmpty()) View.GONE else View.VISIBLE
 
-            val busy = state == State.STARTING || state == State.STOPPING
-            action.isEnabled = !busy
-            action.text = getString(if (running) R.string.stop else R.string.start).uppercase()
-            action.setOnClickListener { if (running) stopServer() else startServer(null, null) }
+            log.visibility = if (showLog) View.VISIBLE else View.GONE
+            if (showLog) log.text = readLog(0).lines().filter { it.isNotBlank() }.takeLast(40).joinToString("\n")
+            toggle.text = getString(if (showLog) R.string.log_hide else R.string.log_show).uppercase()
+
+            val sent = Reports.lastSent(this)
+            reportNote.text = if (!Reports.enabled(this)) getString(R.string.reports_off)
+                else if (sent == 0L) getString(R.string.reports_none)
+                else getString(R.string.reports_sent, stamp.format(java.util.Date(sent)))
         }
     }
 

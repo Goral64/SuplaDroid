@@ -11,7 +11,7 @@ so I am looking for testers.
 
 ## The app (APK)
 
-1. On the phone, download [SuplaDroid-0.2.3.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.2.3/SuplaDroid-0.2.3.apk).
+1. On the phone, download [SuplaDroid-0.2.4.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.2.4/SuplaDroid-0.2.4.apk).
 2. Open the downloaded file. Android asks whether the browser may install apps. Allow it and go back to
    the installation. If Play Protect warns you, choose "Install anyway". A message that the app is not
    compatible with the phone means a 32-bit Android or an Android older than 7: SuplaDroid will not run
@@ -23,13 +23,13 @@ so I am looking for testers.
    on your computer and log in.
 
 The server starts by itself after a phone restart. The app tells you about a new version and downloads
-it with one button; the data stays. The "Open the Cloud" button opens the Cloud in the phone's browser. Uninstalling the app removes everything, the database included.
+it with one button; the data stays. "Open" next to the Cloud address opens it in the phone's browser, and the "More" menu has the backup, the log, the reports and a manual update check. Uninstalling the app removes everything, the database included.
 
 The Cloud also shows a device called "SuplaDroid (host)", which is the phone itself: battery level,
 charging, battery temperature and free space. Handy, for example, to control a smart plug with the
 charger.
 
-The app has a "Make a backup" button: the database, passwords and settings in one file that you save
+The "More" menu has a "Make a backup" button: the database, passwords and settings in one file that you save
 wherever you like (Downloads, Google Drive). On a new phone, or after installing again, choose "Restore
 from a backup" in the account step and everything comes back: the account, devices, schedules. Devices
 reconnect by themselves if the new phone has the same IP address. Keep the backup safe, it holds the
@@ -163,7 +163,7 @@ notifications.
 ## Reports
 
 The app can send a short anonymous report once a day. It is off by default: you tick it in the setup
-wizard or later on the status screen, and the "Show what is sent" button shows exactly the text that will
+wizard or later in the "More" menu, and the "Show what is sent" button shows exactly the text that will
 go out. The reports help me see which phones SuplaDroid runs on and where it trips up.
 
 A report holds: a random number for the installation (to tell phones apart, not people), the app and Cloud

@@ -11,7 +11,7 @@ telefonach, dlatego szukam chętnych do testów.
 
 ## Aplikacja (APK)
 
-1. Na telefonie pobierz [SuplaDroid-0.2.3.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.2.3/SuplaDroid-0.2.3.apk).
+1. Na telefonie pobierz [SuplaDroid-0.2.4.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.2.4/SuplaDroid-0.2.4.apk).
 2. Otwórz pobrany plik. Android zapyta, czy pozwolić przeglądarce instalować aplikacje. Zezwól i wróć do
    instalacji. Jeśli pojawi się ostrzeżenie Play Protect, wybierz „Zainstaluj mimo to”. Komunikat, że
    aplikacja nie jest zgodna z telefonem, oznacza 32-bitowego Androida albo Androida starszego niż 7: na
@@ -22,13 +22,13 @@ telefonach, dlatego szukam chętnych do testów.
    na komputerze i zaloguj się.
 
 Serwer sam startuje po restarcie telefonu. O nowej wersji aplikacja powie sama i pobierze ją jednym
-przyciskiem, dane zostają. Przycisk „Otwórz Cloud” otwiera Clouda w przeglądarce na telefonie.
+przyciskiem, dane zostają. „Otwórz” przy adresie Clouda otwiera go w przeglądarce na telefonie, a w menu „Więcej” są kopia zapasowa, dziennik, raporty i ręczne sprawdzenie aktualizacji.
 Odinstalowanie aplikacji usuwa wszystko, razem z bazą.
 
 W Cloudzie pojawia się też urządzenie „SuplaDroid (host)”, czyli sam telefon: poziom baterii, ładowanie,
 temperatura baterii i wolne miejsce. Przyda się np. do sterowania gniazdkiem z ładowarką.
 
-Na ekranie aplikacji jest przycisk „Zrób kopię zapasową”: baza, hasła i ustawienia w jednym pliku,
+W menu „Więcej” jest przycisk „Zrób kopię zapasową”: baza, hasła i ustawienia w jednym pliku,
 który zapisujesz gdzie chcesz (Pobrane, dysk Google). Na nowym telefonie, albo po ponownej instalacji,
 w kroku z kontem wybierasz „Przywróć z kopii” i wszystko wraca: konto, urządzenia, harmonogramy.
 Urządzenia łączą się same, jeśli nowy telefon ma ten sam adres IP. Kopię trzymaj w bezpiecznym miejscu,
@@ -160,7 +160,7 @@ Po restarcie serwer startuje sam po 2–4 minutach. W powiadomieniach pojawia si
 ## Raporty
 
 Aplikacja może raz dziennie wysyłać krótki, anonimowy raport. Jest to domyślnie wyłączone: zaznaczasz to
-w kreatorze albo później na ekranie stanu, a przycisk „Pokaż, co wysyłam” pokazuje dokładnie ten tekst,
+w kreatorze albo później w menu „Więcej”, a przycisk „Pokaż, co wysyłam” pokazuje dokładnie ten tekst,
 który pójdzie. Raporty pomagają mi zobaczyć, na jakich telefonach SuplaDroid działa i gdzie się sypie.
 
 W raporcie jest: losowy numer instalacji (żeby odróżnić telefony, nie ludzi), wersja aplikacji i Clouda,

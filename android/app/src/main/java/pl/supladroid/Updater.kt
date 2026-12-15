@@ -19,7 +19,8 @@ import java.net.URL
 object Updater {
     private const val LATEST = "https://api.github.com/repos/Goral64/SuplaDroid/releases/latest"
     private const val PREFS = "updates"
-    private const val CHECK_EVERY_MS = 6 * 60 * 60 * 1000L
+    // Opening the app looks again after a quarter of an hour; GitHub allows 60 questions an hour.
+    private const val CHECK_EVERY_MS = 15 * 60 * 1000L
 
     class Release(val version: String, val apkUrl: String)
 
@@ -27,12 +28,21 @@ object Updater {
         private set
     @Volatile var downloading = false
         private set
+    @Volatile var checking = false
+        private set
+    /** The last check could not reach GitHub. */
+    @Volatile var failed = false
+        private set
+
+    fun lastChecked(context: Context): Long =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong("checked", 0)
 
     fun installedVersion(context: Context): String =
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0"
 
-    /** Looks at GitHub at most every few hours, off the main thread; [done] runs on that thread. */
+    /** Looks at GitHub, at most every quarter of an hour unless [force]d, off the main thread; [done] runs on that thread. */
     fun checkNow(context: Context, force: Boolean = false, done: () -> Unit = {}) {
+        if (checking) return
         // An APK downloaded earlier has done its job once the app runs again: 100 MB back.
         if (!downloading) context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
             ?.listFiles { f -> f.name.endsWith(".apk") }?.forEach { it.delete() }
@@ -46,6 +56,7 @@ object Updater {
             done()
             return
         }
+        checking = true
         Thread {
             try {
                 val conn = URL(LATEST).openConnection() as HttpURLConnection
@@ -65,9 +76,12 @@ object Updater {
                 } else {
                     prefs.edit().putLong("checked", now).apply()
                 }
+                failed = false
             } catch (_: Exception) {
                 // No internet or GitHub not answering: try again next time.
+                failed = true
             }
+            checking = false
             done()
         }.start()
     }

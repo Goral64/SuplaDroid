@@ -103,4 +103,18 @@
     <string name="reports_none">Włączone. Jeszcze nic nie wysłano.</string>
     <string name="reports_sent">Włączone. Ostatni raport: %1$s.</string>
     <string name="log_share">Udostępnij dziennik</string>
+    <string name="more">Więcej</string>
+    <string name="more_title">Więcej</string>
+    <string name="about_title">O aplikacji</string>
+    <string name="about_text">SuplaDroid %1$s, SUPLA Cloud %2$s. Android %3$s, %4$s.</string>
+    <string name="update_check">Sprawdź aktualizacje</string>
+    <string name="update_checking">Pytam GitHuba…</string>
+    <string name="update_check_failed">Nie udało się połączyć z GitHubem. Czy telefon ma internet?</string>
+    <string name="update_never">Jeszcze nie sprawdzano.</string>
+    <string name="update_latest">To najnowsza wersja (sprawdzone %1$s).</string>
+    <string name="about_project">Strona projektu</string>
+    <string name="backup_title">Kopia zapasowa</string>
+    <string name="backup_text">Baza, hasła i ustawienia w jednym pliku. Trzymaj go w bezpiecznym miejscu; na nowym telefonie kreator odtworzy z niego wszystko.</string>
+    <string name="log_title">Dziennik</string>
+    <string name="status_open">Otwórz</string>
 </resources>
