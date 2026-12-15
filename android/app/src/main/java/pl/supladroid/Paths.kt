@@ -1,0 +1,36 @@
+package pl.supladroid
+
+import android.content.Context
+import java.io.File
+
+/** Every path to the server programs comes from here, so their layout can change in one place. */
+class Paths(context: Context) {
+    val files: File = context.filesDir
+    val prefix = File(files, "usr")
+    val staging = File(files, "usr-staging")
+    val home = File(files, "home")
+    val bin = File(prefix, "bin")
+    val suplad = File(bin, "suplad")
+    val appLog = File(files, "app.log")
+    val installedMarker = File(prefix, "etc/supladroid-bootstrap")
+
+    /** Environment for the programs, like the one Termux gives its shell. */
+    fun environment(): Map<String, String> {
+        val env = HashMap(System.getenv())
+        val p = prefix.absolutePath
+        env["PREFIX"] = p
+        env["HOME"] = home.absolutePath
+        env["TMPDIR"] = "$p/tmp"
+        env["PATH"] = "$p/bin"
+        env["LANG"] = "en_US.UTF-8"
+        env["SHELL"] = "$p/bin/bash"
+        env["TERMUX__PREFIX"] = p
+        env["TERMUX__ROOTFS"] = files.absolutePath
+        env["TERMUX__HOME"] = home.absolutePath
+        env["TERMUX_APP__DATA_DIR"] = files.parentFile!!.absolutePath
+        env["SUPLADROID_APP"] = "1"
+        val exec = File(prefix, "lib/libtermux-exec.so")
+        if (exec.exists()) env["LD_PRELOAD"] = exec.absolutePath
+        return env
+    }
+}
