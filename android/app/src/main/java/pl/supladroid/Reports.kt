@@ -103,9 +103,20 @@ object Reports {
         }
     }
 
-    /** Once a day while the server runs. */
+    /** Once a day while the server runs. The first one a day after reports were seen on, not right away:
+     *  sent at the start it always said 0 hours of running. */
     fun sendDaily(context: Context, paths: Paths) {
-        if (enabled(context) && System.currentTimeMillis() - lastSent(context) >= DAY_MS) send(context, paths, "daily")
+        if (!enabled(context)) return
+        val now = System.currentTimeMillis()
+        var since = lastSent(context)
+        if (since == 0L) {
+            since = prefs(context).getLong("daily_from", 0)
+            if (since == 0L) {
+                prefs(context).edit().putLong("daily_from", now).apply()
+                return
+            }
+        }
+        if (now - since >= DAY_MS) send(context, paths, "daily")
     }
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

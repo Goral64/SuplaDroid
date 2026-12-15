@@ -69,7 +69,7 @@ DATABASE_FOR_LOGS=mariadb
 SUPLA_HOST_ADDRESS=$ip:$HTTP_PORT
 SUPLA_PROTOCOL=http
 MAILER_DSN=null://null
-SUPLA_MAILER_FROM=
+SUPLA_MAILER_FROM=noreply@supladroid.local
 SUPLA_ADMIN_EMAIL=
 SUPLA_REQUIRE_REGULATIONS_ACCEPTANCE=false
 SUPLA_REQUIRE_COOKIE_POLICY_ACCEPTANCE=false
@@ -474,6 +474,14 @@ supervise() {
 
 # After an app update the Cloud is a fresh copy: settings, socket path and the database
 # migrations of the new version.
+# Small fixes in the Cloud files, made again at every start (a Cloud update brings fresh files).
+fix_cloud() {
+	# This server is not registered at autodiscover.supla.org, which answers {"error": "Forbidden."}:
+	# the ESP updates task took that for a list of updates and failed every two hours.
+	sed -i 's/if (is_array($updates)) {/if (is_array($updates) \&\& !isset($updates["error"])) {/' \
+		"$CLOUD/src/Command/Cyclic/SynchronizeEspUpdatesCommand.php" 2>/dev/null || true
+}
+
 refresh_cloud() {
 	msg "preparing the new Cloud files"
 	sed -i "s|supla.server_socket: .*|supla.server_socket: $SOCKET|" "$CLOUD/config/packages/supla.yaml"
@@ -494,6 +502,10 @@ cmd_start() {
 	write_web_conf
 	start_db
 	[ -f "$CLOUD/.env.local" ] || refresh_cloud
+	# Settings from before 0.3.2 had no sender address: every e-mail of the Cloud failed. A new
+	# .env.local comes with the address check below.
+	grep -q '^SUPLA_MAILER_FROM=$' "$CLOUD/.env.local" && rm -f "$CONF/ip"
+	fix_cloud
 	sync_ip
 	start_services
 	if [ -f "$RUN/supervisor.pid" ] && kill -0 "$(cat "$RUN/supervisor.pid")" 2>/dev/null; then

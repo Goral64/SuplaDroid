@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityManager
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -78,6 +79,8 @@ class MainActivity : Activity() {
         }
     }
 
+    private var page: LinearLayout? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         paths = Paths(this)
@@ -133,12 +136,27 @@ class MainActivity : Activity() {
             Screen.STATUS -> status(content)
             Screen.MORE -> more(content)
         }
+        page = content
+        fitWidth()
         setContentView(ScrollView(this).apply {
             setBackgroundColor(Ui.PAPER)
             isFillViewport = true
             addView(content)
         })
         refresh?.invoke()
+    }
+
+    /** The screen turns without the activity starting again, so what was typed in stays. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        fitWidth()
+    }
+
+    /** On a tablet or a phone turned sideways, lines that run across the whole screen are hard to read. */
+    private fun fitWidth() {
+        val content = page ?: return
+        val side = maxOf(Ui.dp(this, 24f), (resources.displayMetrics.widthPixels - Ui.dp(this, 640f)) / 2)
+        content.setPadding(side, content.paddingTop, side, content.paddingBottom)
     }
 
     // --- wizard -------------------------------------------------------------------------
