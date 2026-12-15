@@ -426,6 +426,27 @@ cmd_status() {
 	done < <(services)
 }
 
+# Facts for the anonymous report, as JSON: which services run, and how many devices, channels and
+# client apps the Cloud has. Counts only, never names, addresses or the account.
+cmd_report() {
+	local name pattern sep="" out='{"services": {'
+	while read -r name pattern; do
+		if is_running "$pattern"; then out="$out$sep\"$name\": true"; else out="$out$sep\"$name\": false"; fi
+		sep=", "
+	done < <(services)
+	out="$out}"
+	if db_ping; then
+		local counts
+		counts=$(mariadb -u root -N -B supla -e "SELECT (SELECT COUNT(*) FROM supla_iodevice),
+			(SELECT COUNT(*) FROM supla_dev_channel), (SELECT COUNT(*) FROM supla_client)" 2>/dev/null)
+		if [ -n "$counts" ]; then
+			set -- $counts
+			out="$out, \"devices\": $1, \"channels\": $2, \"clients\": $3"
+		fi
+	fi
+	echo "$out, \"cloud\": \"$CLOUD_VERSION\"}"
+}
+
 cmd_info() {
 	local ip
 	ip=$(cat "$CONF/ip" 2>/dev/null || local_ip)
@@ -705,5 +726,6 @@ case "${1:-}" in
 	restore) shift; cmd_restore "$@" ;;
 	uninstall) cmd_uninstall ;;
 	_supervise) load_secrets; supervise ;;
+	_report) cmd_report ;;
 	*) usage ;;
 esac

@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -34,6 +35,11 @@ class ServerService : Service() {
         const val EXTRA_PASSWORD = "password"
         /** A backup file to set up from, instead of a new account. */
         const val EXTRA_RESTORE = "restore"
+        const val EXTRA_BOOT = "boot"
+
+        /** When the server came up, and whether a phone restart started it: for the reports. */
+        @Volatile var startedAt = 0L
+        @Volatile var bootStart = false
         private const val CHANNEL = "server"
         private const val NOTIFICATION_ID = 1
 
@@ -54,6 +60,22 @@ class ServerService : Service() {
     @Volatile private var stopping = false
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var readingsTimer: Timer? = null
+    private var lastBattery = ""
+
+    // Android tells about every percent and every plug in or out: pass it on at once, so the Cloud
+    // does not lag behind by up to a minute (the timer still covers temperature and free space).
+    private val batteryReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val now = "${intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)}/${intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)}"
+            if (now == lastBattery) return
+            lastBattery = now
+            try {
+                writePhoneReadings()
+            } catch (e: Exception) {
+                log("Phone readings: $e")
+            }
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -69,8 +91,11 @@ class ServerService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> stop()
-            else -> start(intent?.getStringExtra(EXTRA_EMAIL), intent?.getStringExtra(EXTRA_PASSWORD),
-                intent?.getStringExtra(EXTRA_RESTORE))
+            else -> {
+                bootStart = intent?.getBooleanExtra(EXTRA_BOOT, false) ?: false
+                start(intent?.getStringExtra(EXTRA_EMAIL), intent?.getStringExtra(EXTRA_PASSWORD),
+                    intent?.getStringExtra(EXTRA_RESTORE))
+            }
         }
         return START_STICKY
     }
@@ -86,6 +111,10 @@ class ServerService : Service() {
         Thread {
             try {
                 Bootstrap.install(this, paths, ::log)
+                val setup = !paths.configured
+                val setupFrom = System.currentTimeMillis()
+                val kind = if (restore == null) null
+                    else Backup.read(File(restore))?.let { if (it.fromSuplaOs) "suplaos" else "supladroid" }
                 var rc = 0
                 if (!paths.configured && restore != null) {
                     rc = Shell.suplad(paths, listOf("restore", restore), ::log)
@@ -104,6 +133,8 @@ class ServerService : Service() {
                     rc = Shell.suplad(paths, "start", ::log)
                 }
                 running = rc == 0
+                startedAt = if (running) System.currentTimeMillis() else 0L
+                if (setup || !running) report(setup, setupFrom, kind)
                 if (running) {
                     startReadings()
                     watchNetwork()
@@ -133,6 +164,10 @@ class ServerService : Service() {
             running = false
             readingsTimer?.cancel()
             readingsTimer = null
+            try {
+                unregisterReceiver(batteryReceiver)
+            } catch (_: IllegalArgumentException) {
+            }
             networkCallback?.let { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) }
             networkCallback = null
             releaseLocks()
@@ -173,19 +208,36 @@ class ServerService : Service() {
         wifiLock = null
     }
 
+    @Volatile private var lastStage: String? = null
+
+    private fun report(setup: Boolean, from: Long, restore: String?) {
+        val seconds = ((System.currentTimeMillis() - from) / 1000).toInt()
+        val ok = running
+        Thread {
+            if (ok) Reports.send(this, paths, "setup_done", mapOf("setup_seconds" to seconds, "restore" to restore))
+            else Reports.send(this, paths, if (setup) "setup_failed" else "start_failed", mapOf(
+                "setup_seconds" to seconds, "restore" to restore,
+                "setup_stage" to lastStage?.let { Reports.scrub(it) }, "log" to Reports.logTail(paths)))
+        }.start()
+    }
+
     private fun log(line: String) {
+        if (line.startsWith("suplad: ")) lastStage = line.removePrefix("suplad: ")
         val time = SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(Date())
         synchronized(this) { paths.appLog.appendText("$time $line\n") }
     }
 
     private fun startReadings() {
         if (readingsTimer != null) return
+        lastBattery = ""
+        registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         readingsTimer = fixedRateTimer("phone-readings", daemon = true, initialDelay = 60_000L, period = 60_000L) {
             try {
                 writePhoneReadings()
             } catch (e: Exception) {
                 log("Phone readings: $e")
             }
+            Reports.sendDaily(this@ServerService, paths)
         }
     }
 

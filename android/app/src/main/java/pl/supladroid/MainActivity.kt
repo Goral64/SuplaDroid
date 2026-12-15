@@ -311,6 +311,8 @@ class MainActivity : Activity() {
         plate.addView(Ui.rule(this), Ui.ruleLp(this, 16f))
         plate.addView(Ui.body(this, getString(hint), Ui.MUTED), Ui.lp(this, 12f))
         content.addView(plate, Ui.lp(this, 24f))
+        content.addView(reportsTick(), Ui.lp(this, 16f))
+        content.addView(Ui.body(this, getString(R.string.reports_what), Ui.MUTED), Ui.lp(this, 4f))
         content.addView(Ui.spacer(this, 0f), LinearLayout.LayoutParams(1, 0, 1f))
         content.addView(Ui.button(this, getString(R.string.install)) {
             logStart = if (paths.appLog.exists()) paths.appLog.length() else 0L
@@ -432,7 +434,29 @@ class MainActivity : Activity() {
 
         val log = logView()
         content.addView(log, Ui.lp(this, 20f))
+        val shareLog = Ui.quietButton(this, getString(R.string.log_share)) { shareLog() }
+        content.addView(shareLog, Ui.lp(this, 10f))
         content.addView(Ui.spacer(this, 0f), LinearLayout.LayoutParams(1, 0, 1f))
+
+        content.addView(Ui.label(this, getString(R.string.reports_title)), Ui.lp(this, 24f))
+        content.addView(reportsTick(), Ui.lp(this, 4f))
+        val reportNote = Ui.body(this, "", Ui.MUTED)
+        content.addView(reportNote, Ui.lp(this, 4f))
+        val report = logView()
+        val showReport = Ui.quietButton(this, getString(R.string.reports_show)) {
+            if (report.visibility == View.VISIBLE) {
+                report.visibility = View.GONE
+            } else Thread {
+                val text = try {
+                    Reports.build(this, paths, "daily").toString(2)
+                } catch (e: Exception) {
+                    e.toString()
+                }
+                runOnUiThread { report.text = text; report.visibility = View.VISIBLE }
+            }.start()
+        }
+        content.addView(showReport, Ui.lp(this, 10f))
+        content.addView(report, Ui.lp(this, 8f))
 
         val backup = Ui.quietButton(this, getString(R.string.backup_make)) { makeBackup() }
         content.addView(backup, Ui.lp(this, 24f))
@@ -491,8 +515,14 @@ class MainActivity : Activity() {
             }
 
             log.visibility = if (showLog) View.VISIBLE else View.GONE
+            shareLog.visibility = log.visibility
             if (showLog) log.text = readLog(0).lines().filter { it.isNotBlank() }.takeLast(40).joinToString("\n")
             toggle.text = getString(if (showLog) R.string.log_hide else R.string.log_show).uppercase()
+
+            val sent = Reports.lastSent(this)
+            reportNote.text = if (!Reports.enabled(this)) getString(R.string.reports_off)
+                else if (sent == 0L) getString(R.string.reports_none)
+                else getString(R.string.reports_sent, java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.ROOT).format(java.util.Date(sent)))
 
             backup.isEnabled = !backupBusy && pendingBackup == null
             backup.alpha = if (backup.isEnabled) 1f else 0.4f
@@ -549,6 +579,37 @@ class MainActivity : Activity() {
     }
 
     // --- shared -------------------------------------------------------------------------
+
+    /** The log with a short header about the phone, for a forum post or an e-mail. E-mails are cut out. */
+    private fun shareLog() {
+        val head = "SuplaDroid ${Updater.installedVersion(this)}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), " +
+            "${Build.MANUFACTURER} ${Build.MODEL}"
+        val body = readLog(0).lines().filter { it.isNotBlank() }.takeLast(200)
+            .joinToString("\n") { it.replace(Regex("""[\w.+-]+@[\w-]+(\.[\w-]+)+"""), "<e-mail>") }
+        val send = Intent(Intent.ACTION_SEND)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_SUBJECT, "SuplaDroid log")
+            .putExtra(Intent.EXTRA_TEXT, "$head\n\n$body")
+        startActivity(Intent.createChooser(send, getString(R.string.log_share)))
+    }
+
+    /** The tick box for the anonymous reports, the same in the wizard and on the status screen. */
+    private fun reportsTick(): View {
+        val lamp = Ui.lamp(this)
+        Ui.setLamp(this, lamp, if (Reports.enabled(this)) Ui.Lamp.MARKED else Ui.Lamp.OFF)
+        return Ui.row(this).apply {
+            addView(lamp)
+            addView(Ui.label(this@MainActivity, getString(R.string.reports_tick), Ui.INK))
+            val p = Ui.dp(this@MainActivity, 8f)
+            setPadding(0, p, p, p)
+            setOnClickListener {
+                val on = !Reports.enabled(this@MainActivity)
+                Reports.setEnabled(this@MainActivity, on)
+                Ui.setLamp(this@MainActivity, lamp, if (on) Ui.Lamp.MARKED else Ui.Lamp.OFF)
+                refresh?.invoke()
+            }
+        }
+    }
 
     private fun logView() = TextView(this).apply {
         typeface = Ui.MONO

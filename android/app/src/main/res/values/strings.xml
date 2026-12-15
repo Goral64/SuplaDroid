@@ -96,4 +96,12 @@
     <string name="update_install">Download and install</string>
     <string name="update_downloading">Downloading %1$s… The installer opens when it is done.</string>
     <string name="update_failed">The download failed. Try again later.</string>
+    <string name="reports_title">Anonymous reports</string>
+    <string name="reports_tick">Send anonymous reports</string>
+    <string name="reports_what">Once a day, and when setting up fails: the phone model, Android, memory, which services run and how many devices there are. Never the e-mail, passwords, addresses or device names. They help me see which phones SuplaDroid works on and where it trips up. Off by default, you can change it later.</string>
+    <string name="reports_show">Show what is sent</string>
+    <string name="reports_off">Off. Nothing is sent.</string>
+    <string name="reports_none">On. Nothing sent yet.</string>
+    <string name="reports_sent">On. Last report: %1$s.</string>
+    <string name="log_share">Share the log</string>
 </resources>

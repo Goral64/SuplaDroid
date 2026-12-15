@@ -11,7 +11,7 @@ so I am looking for testers.
 
 ## The app (APK)
 
-1. On the phone, download [SuplaDroid-0.2.2.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.2.2/SuplaDroid-0.2.2.apk).
+1. On the phone, download [SuplaDroid-0.2.3.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.2.3/SuplaDroid-0.2.3.apk).
 2. Open the downloaded file. Android asks whether the browser may install apps. Allow it and go back to
    the installation. If Play Protect warns you, choose "Install anyway". A message that the app is not
    compatible with the phone means a 32-bit Android or an Android older than 7: SuplaDroid will not run
@@ -159,6 +159,22 @@ devices and the app have to be changed by hand, so a fixed address is better.
 
 After a restart the server comes up by itself within 2–4 minutes, and "Termux" shows up in the
 notifications.
+
+## Reports
+
+The app can send a short anonymous report once a day. It is off by default: you tick it in the setup
+wizard or later on the status screen, and the "Show what is sent" button shows exactly the text that will
+go out. The reports help me see which phones SuplaDroid runs on and where it trips up.
+
+A report holds: a random number for the installation (to tell phones apart, not people), the app and Cloud
+versions, the phone maker and model, the Android version, RAM, free space, whether background work is
+allowed, which services run, for how many hours, and the number of devices, channels and client apps.
+When setting up fails, it adds the stage and the last lines of the log, with IP addresses and e-mails cut
+out.
+
+It never holds the e-mail, passwords, IP addresses, device names or their identifiers. Reports go to my
+server (`supladroid.goral64.pl`); the receiver does not store the senders' addresses and deletes reports
+older than a year. Its code is in [`server/reports`](server/reports).
 
 ## Limitations
 
