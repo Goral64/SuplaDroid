@@ -2,6 +2,7 @@ package pl.supladroid
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.ActivityManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -127,15 +128,61 @@ class MainActivity : Activity() {
         content.addView(Ui.body(this, getString(R.string.welcome_text)), Ui.lp(this, 16f))
         val plate = Ui.plate(this)
         plate.addView(Ui.label(this, getString(R.string.welcome_needs)))
-        val free = Formatter.formatShortFileSize(this, StatFs(filesDir.absolutePath).availableBytes)
-        for (text in listOf(getString(R.string.welcome_need_power), getString(R.string.welcome_need_wifi),
-                getString(R.string.welcome_need_space, free))) {
+        for (text in listOf(getString(R.string.welcome_need_power), getString(R.string.welcome_need_wifi))) {
             plate.addView(Ui.rule(this), Ui.ruleLp(this, 12f))
             plate.addView(Ui.body(this, text), Ui.lp(this, 12f))
         }
         content.addView(plate, Ui.lp(this, 24f))
+        content.addView(phoneCheck(), Ui.lp(this, 16f))
         content.addView(Ui.spacer(this, 0f), LinearLayout.LayoutParams(1, 0, 1f))
         content.addView(Ui.button(this, getString(R.string.next)) { show(Screen.ACCOUNT) }, Ui.lp(this, 24f))
+    }
+
+    /**
+     * Whether this phone can carry the server, the same limits as check.sh in the Termux version.
+     * Android 7+ and 64-bit need no check: the app would not have installed otherwise.
+     */
+    private fun phoneCheck(): View {
+        val plate = Ui.plate(this)
+        plate.addView(Ui.label(this, getString(R.string.phone_title)))
+        var bad = false
+        fun line(state: Ui.Lamp, text: String) {
+            if (state == Ui.Lamp.BAD) bad = true
+            plate.addView(Ui.rule(this), Ui.ruleLp(this, 12f))
+            val row = Ui.row(this)
+            val lamp = Ui.lamp(this)
+            Ui.setLamp(this, lamp, state)
+            row.addView(lamp)
+            row.addView(Ui.body(this, text), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            plate.addView(row, Ui.lp(this, 12f))
+        }
+        line(Ui.Lamp.ON, getString(R.string.phone_android, Build.VERSION.RELEASE))
+
+        val memory = ActivityManager.MemoryInfo()
+        getSystemService(ActivityManager::class.java).getMemoryInfo(memory)
+        val ramMb = memory.totalMem / (1024 * 1024)
+        val ram = Formatter.formatShortFileSize(this, memory.totalMem)
+        // Phones sold as "2 GB" report about 1.8 GB.
+        when {
+            ramMb >= 2500 -> line(Ui.Lamp.ON, getString(R.string.phone_ram, ram))
+            ramMb >= 1700 -> line(Ui.Lamp.BUSY, getString(R.string.phone_ram_low, ram))
+            else -> line(Ui.Lamp.BAD, getString(R.string.phone_ram_bad, ram))
+        }
+
+        // The programs and the Cloud take a few hundred MB unpacked, the database grows from there.
+        val freeBytes = StatFs(filesDir.absolutePath).availableBytes
+        val freeMb = freeBytes / (1024 * 1024)
+        val free = Formatter.formatShortFileSize(this, freeBytes)
+        when {
+            freeMb >= 1500 -> line(Ui.Lamp.ON, getString(R.string.phone_space, free))
+            freeMb >= 1000 -> line(Ui.Lamp.BUSY, getString(R.string.phone_space_low, free))
+            else -> line(Ui.Lamp.BAD, getString(R.string.phone_space_bad, free))
+        }
+        if (bad) {
+            plate.addView(Ui.rule(this), Ui.ruleLp(this, 12f))
+            plate.addView(Ui.body(this, getString(R.string.phone_bad), Ui.BAD), Ui.lp(this, 12f))
+        }
+        return plate
     }
 
     private fun account(content: LinearLayout) {

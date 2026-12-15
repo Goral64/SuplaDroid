@@ -16,7 +16,15 @@
     <string name="welcome_needs">What it needs</string>
     <string name="welcome_need_power">A charger. The phone works around the clock, so keep it plugged in.</string>
     <string name="welcome_need_wifi">Home Wi-Fi, the same network as your devices.</string>
-    <string name="welcome_need_space">About 1 GB of free space. Free now: %1$s.</string>
+    <string name="phone_title">This phone</string>
+    <string name="phone_android">Android %1$s, 64-bit</string>
+    <string name="phone_ram">Memory (RAM): %1$s</string>
+    <string name="phone_ram_low">Memory (RAM): %1$s. That is the minimum: close other apps, the server needs about 300 MB.</string>
+    <string name="phone_ram_bad">Memory (RAM): %1$s. Too little, at least 2 GB is needed.</string>
+    <string name="phone_space">Free space: %1$s</string>
+    <string name="phone_space_low">Free space: %1$s. Just enough, but the database grows over time.</string>
+    <string name="phone_space_bad">Free space: %1$s. Too little, at least 1 GB is needed.</string>
+    <string name="phone_bad">The server will most likely not run well on this phone. You can still try.</string>
 
     <string name="account_title">Account for the Cloud</string>
     <string name="account_text">This is the login for the SUPLA Cloud on this phone and for the SUPLA app. It stays here; nothing is sent anywhere.</string>

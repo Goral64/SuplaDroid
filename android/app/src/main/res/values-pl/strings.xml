@@ -15,7 +15,15 @@
     <string name="welcome_needs">Czego potrzeba</string>
     <string name="welcome_need_power">Ładowarki. Telefon pracuje całą dobę, więc niech będzie podłączony.</string>
     <string name="welcome_need_wifi">Domowego Wi-Fi, tej samej sieci co urządzenia.</string>
-    <string name="welcome_need_space">Około 1 GB wolnego miejsca. Teraz wolne: %1$s.</string>
+    <string name="phone_title">Ten telefon</string>
+    <string name="phone_android">Android %1$s, 64-bitowy</string>
+    <string name="phone_ram">Pamięć RAM: %1$s</string>
+    <string name="phone_ram_low">Pamięć RAM: %1$s. To minimum: zamknij inne aplikacje, serwer potrzebuje około 300 MB.</string>
+    <string name="phone_ram_bad">Pamięć RAM: %1$s. Za mało, potrzeba co najmniej 2 GB.</string>
+    <string name="phone_space">Wolne miejsce: %1$s</string>
+    <string name="phone_space_low">Wolne miejsce: %1$s. Wystarczy, ale baza z czasem rośnie.</string>
+    <string name="phone_space_bad">Wolne miejsce: %1$s. Za mało, potrzeba co najmniej 1 GB.</string>
+    <string name="phone_bad">Na tym telefonie serwer raczej nie będzie dobrze działał. Możesz jednak spróbować.</string>
 
     <string name="account_title">Konto do Clouda</string>
     <string name="account_text">Tym logujesz się do SUPLA Cloud na tym telefonie i w aplikacji SUPLA. Dane zostają tutaj, nic nie jest nigdzie wysyłane.</string>

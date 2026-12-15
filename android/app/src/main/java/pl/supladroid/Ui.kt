@@ -25,7 +25,8 @@ object Ui {
     val MUTED = Color.parseColor("#6E6A62")
     val RULE = Color.parseColor("#C9C3B6")
     val SIGNAL = Color.parseColor("#C9701E")
-    val GOOD = Color.parseColor("#3C7A3E")
+    val GOOD = Color.parseColor("#4C9A4E")
+    val BAD = Color.parseColor("#A8322A")
 
     val SERIF: Typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
     val MONO: Typeface = Typeface.MONOSPACE
@@ -167,10 +168,11 @@ object Ui {
             Lamp.FAILED -> box(context, PLATE, SIGNAL)
             Lamp.OFF -> box(context, Color.TRANSPARENT, MUTED)
             Lamp.MARKED -> box(context, INK, INK)
+            Lamp.BAD -> box(context, BAD, BAD)
         }
     }
 
-    enum class Lamp { ON, BUSY, FAILED, OFF, MARKED }
+    enum class Lamp { ON, BUSY, FAILED, OFF, MARKED, BAD }
 
     /** "STEP 2 / 4" and a row of segments, the filled ones done. */
     fun stepper(context: Context, step: Int, count: Int, caption: String): View {

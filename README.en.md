@@ -5,21 +5,53 @@
 A private SUPLA server (Cloud, supla-server and database) on an old Android phone. No root, no Docker, no
 Raspberry Pi to buy. The phone is lying in a drawer anyway.
 
-**This is a test version.** It runs in Termux and needs a few commands pasted. The goal is a normal app
-installed from an APK file, but first I want to see how it behaves on different phones, so I am looking
-for testers.
+**This is a test version.** There are two ways: a normal app installed from an APK file (new, no
+commands at all), or the Termux version I started with. I want to see how it behaves on different phones,
+so I am looking for testers.
+
+## The app (APK)
+
+1. On the phone, download [SuplaDroid-0.2.0.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.2.0/SuplaDroid-0.2.0.apk).
+2. Open the downloaded file. Android asks whether the browser may install apps. Allow it and go back to
+   the installation. If Play Protect warns you, choose "Install anyway". A message that the app is not
+   compatible with the phone means a 32-bit Android or an Android older than 7: SuplaDroid will not run
+   on that phone.
+3. Start SuplaDroid. The first screen shows whether the phone is up to it (RAM and free space). Then you
+   enter the e-mail and password for the account, allow background work, and the app sets up the server.
+   That takes 1-3 minutes.
+4. At the end you see the phone and Cloud address, e.g. `http://192.168.1.50:8080`. Open it in a browser
+   on your computer and log in.
+
+The server starts by itself after a phone restart. To update, install the new version over the old one;
+the data stays. Uninstalling the app removes everything, the database included.
+
+The Cloud also shows a device called "SuplaDroid (host)", which is the phone itself: battery level,
+charging, battery temperature and free space. Handy, for example, to control a smart plug with the
+charger.
+
+If you already run SuplaDroid in Termux, type `suplad stop` there before installing the app, and if you
+use Termux:Boot, also `rm ~/.termux/boot/supladroid`. Both use the same ports, so they cannot run at the
+same time. The app does not take over the data from Termux; you set up the account again.
+
+Tested on Galaxy A5 2017 (Android 8), Galaxy A50 (Android 11) and Galaxy A54 (Android 17).
+
+The rest of this page is about the Termux version. The parts about devices, the SUPLA app and the
+limitations apply to both.
 
 ## What is inside
 
-- SUPLA Cloud (the official release, downloaded from SUPLA's GitHub during setup),
+- SUPLA Cloud (the official release from SUPLA's GitHub; the app has it inside, the Termux version
+  downloads it during setup),
 - supla-server and supla-scheduler from [supla-core](https://github.com/SUPLA/supla-core), compiled for
   Android,
-- MariaDB 11.8, PHP and nginx from the Termux repository.
+- MariaDB 11.8, PHP and nginx from the Termux repository (built the same way for the app).
 
 It works like an installation from [supla-docker](https://github.com/SUPLA/supla-docker): you log in to the
 Cloud in a browser, add devices, and enter your server address in the SUPLA app.
 
 ## Requirements
+
+The app checks the phone by itself on its first screen. For the Termux version:
 
 - Android 7 or newer, the **64-bit** version (arm64-v8a). A 64-bit CPU alone is not enough: many cheaper
   phones run a 32-bit Android on it, and SuplaDroid will not work there.
