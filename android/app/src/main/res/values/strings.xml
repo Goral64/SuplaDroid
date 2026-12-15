@@ -6,8 +6,69 @@
     <string name="state_running_at">Server: %1$s (Cloud: http://%1$s:8080)</string>
     <string name="state_running_no_network">SUPLA server is running, no network</string>
     <string name="state_failed">SUPLA server did not start, open the app for details</string>
-    <string name="email">E-mail for your SUPLA account</string>
-    <string name="password">Password (min. 8 characters)</string>
+
+    <string name="step">Step %1$d of %2$d</string>
+    <string name="next">Next</string>
+    <string name="back">Back</string>
+
+    <string name="welcome_title">Your own SUPLA server, on this phone</string>
+    <string name="welcome_text">SuplaDroid runs SUPLA Cloud, the server for devices and its database right here. Your switches, sensors and the SUPLA app connect to this phone over home Wi-Fi, without the public cloud.</string>
+    <string name="welcome_needs">What it needs</string>
+    <string name="welcome_need_power">A charger. The phone works around the clock, so keep it plugged in.</string>
+    <string name="welcome_need_wifi">Home Wi-Fi, the same network as your devices.</string>
+    <string name="welcome_need_space">About 1 GB of free space. Free now: %1$s.</string>
+
+    <string name="account_title">Account for the Cloud</string>
+    <string name="account_text">This is the login for the SUPLA Cloud on this phone and for the SUPLA app. It stays here; nothing is sent anywhere.</string>
+    <string name="email">E-mail</string>
+    <string name="password">Password, at least 8 characters</string>
+    <string name="password_again">Password again</string>
+    <string name="error_email">That does not look like an e-mail address.</string>
+    <string name="error_password">The password needs at least 8 characters.</string>
+    <string name="error_password_again">The passwords are not the same.</string>
+
+    <string name="background_title">Let it work in the background</string>
+    <string name="background_text">Android stops apps that run for long with the screen off. The server has to keep going, so it needs an exception from battery saving.</string>
+    <string name="background_allow">Allow</string>
+    <string name="background_done">Done: battery saving leaves SuplaDroid alone.</string>
+    <string name="background_samsung">On Samsung also check Settings → Battery → Background usage limits: SuplaDroid must not be on the list of sleeping apps.</string>
+    <string name="background_xiaomi">On Xiaomi also turn on Autostart for SuplaDroid (Security → Permissions → Autostart) and set its battery saver to No restrictions.</string>
+    <string name="background_huawei">On Huawei open Settings → Battery → App launch and set SuplaDroid to Manage manually, with all three switches on.</string>
+    <string name="background_other">If the phone has its own battery manager, add SuplaDroid to the apps it must not stop.</string>
+    <string name="install">Install and start</string>
+
+    <string name="progress_title">Setting up the server</string>
+    <string name="progress_text">The first start takes one to three minutes. The phone can be locked in the meantime.</string>
+    <string name="stage_programs">Unpacking the programs</string>
+    <string name="stage_database">Preparing the database</string>
+    <string name="stage_cloud">Preparing the Cloud</string>
+    <string name="stage_services">Starting the services</string>
+    <string name="failed_title">The server did not start</string>
+    <string name="failed_text">The last lines of the log are below. Try again; if it keeps failing, they say why.</string>
+    <string name="try_again">Try again</string>
+
+    <string name="status_address">Phone address</string>
+    <string name="status_no_network">no network</string>
+    <string name="status_cloud">Cloud in the browser</string>
+    <string name="status_devices">Server for devices and the app</string>
+    <string name="status_account">Account</string>
+    <string name="status_services">Services</string>
+    <string name="status_battery">Battery</string>
+    <string name="status_charging">%1$d%%, charging</string>
+    <string name="status_not_charging">%1$d%%, not charging</string>
+    <string name="status_stopped">The server is stopped.</string>
+    <string name="status_starting">The server is starting…</string>
+    <string name="status_stopping">The server is stopping…</string>
     <string name="start">Start</string>
     <string name="stop">Stop</string>
+    <string name="log_show">Show log</string>
+    <string name="log_hide">Hide log</string>
+    <string name="service_mariadb">Database (MariaDB)</string>
+    <string name="service_php_fpm">Cloud programs (PHP)</string>
+    <string name="service_nginx">Web server (nginx)</string>
+    <string name="service_supla_server">SUPLA server</string>
+    <string name="service_supla_scheduler">Schedules</string>
+    <string name="service_supervisor">Watchdog</string>
+    <string name="service_phone_device">This phone as a device</string>
+    <string name="show_password">Show password</string>
 </resources>

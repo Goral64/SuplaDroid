@@ -34,6 +34,14 @@ class ServerService : Service() {
         const val EXTRA_PASSWORD = "password"
         private const val CHANNEL = "server"
         private const val NOTIFICATION_ID = 1
+
+        enum class State { STOPPED, STARTING, RUNNING, FAILED, STOPPING }
+
+        /** What the screen shows; the service runs in the same process. */
+        @Volatile var state = State.STOPPED
+            private set
+        @Volatile var address: String? = null
+            private set
     }
 
     private lateinit var paths: Paths
@@ -67,6 +75,7 @@ class ServerService : Service() {
     private fun start(email: String?, password: String?) {
         paths.stoppedByUser.delete()
         stopping = false
+        state = State.STARTING
         startForeground(NOTIFICATION_ID, notification(getString(R.string.state_starting)))
         acquireLocks()
         if (busy) return
@@ -106,6 +115,7 @@ class ServerService : Service() {
     private fun stop() {
         paths.stoppedByUser.writeText("")
         stopping = true
+        state = State.STOPPING
         Thread {
             // Let a start in progress finish first, or it would bring the services back up.
             while (busy) Thread.sleep(500)
@@ -120,6 +130,7 @@ class ServerService : Service() {
             networkCallback?.let { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) }
             networkCallback = null
             releaseLocks()
+            state = State.STOPPED
             stopForeground(Service.STOP_FOREGROUND_REMOVE)
             stopSelf()
         }.start()
@@ -130,6 +141,7 @@ class ServerService : Service() {
         running = false
         releaseLocks()
         if (stopping) return
+        state = State.FAILED
         stopForeground(Service.STOP_FOREGROUND_DETACH)
         getSystemService(NotificationManager::class.java)
             .notify(NOTIFICATION_ID, notification(getString(R.string.state_failed), ongoing = false))
@@ -196,8 +208,10 @@ class ServerService : Service() {
     }
 
     private fun updateState() {
-        if (!running) return
+        if (!running || stopping) return
         val ip = localAddress()
+        address = ip
+        state = State.RUNNING
         update(if (ip != null) getString(R.string.state_running_at, ip) else getString(R.string.state_running_no_network))
     }
 

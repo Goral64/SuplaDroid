@@ -365,6 +365,8 @@ refresh_cloud() {
 
 cmd_start() {
 	load_secrets
+	# Installs from before setup-done existed were set up completely.
+	[ -f "$CONF/setup-done" ] || touch "$CONF/setup-done"
 	# In the app, the app itself holds the wake lock.
 	[ -z "${SUPLADROID_APP:-}" ] && command -v termux-wake-lock >/dev/null && termux-wake-lock
 	mkdir -p "$LOG" "$RUN"
@@ -466,7 +468,8 @@ ask_account() {
 
 cmd_setup() {
 	[ "$(uname -m)" = "aarch64" ] || die "only 64-bit ARM phones (aarch64) are supported"
-	if [ -f "$CONF/secrets" ] && [ "${1:-}" != "--force" ]; then
+	# setup-done is written at the very end, so a setup that broke off runs again.
+	if [ -f "$CONF/setup-done" ] && [ "${1:-}" != "--force" ]; then
 		msg "already configured. Start with: suplad start"
 		return 0
 	fi
@@ -541,6 +544,7 @@ EOF
 	console cache:warmup >/dev/null || die "cache:warmup failed"
 	console supla:user:create --if-not-exists "$ACCOUNT_EMAIL" "$ACCOUNT_PASSWORD" || die "could not create the account"
 
+	touch "$CONF/setup-done"
 	msg "setup done, starting"
 	cmd_start
 }

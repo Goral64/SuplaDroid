@@ -5,8 +5,69 @@
     <string name="state_running_at">Serwer: %1$s (Cloud: http://%1$s:8080)</string>
     <string name="state_running_no_network">Serwer SUPLA działa, brak sieci</string>
     <string name="state_failed">Serwer SUPLA nie wystartował, szczegóły w aplikacji</string>
-    <string name="email">E-mail do konta SUPLA</string>
-    <string name="password">Hasło (min. 8 znaków)</string>
+
+    <string name="step">Krok %1$d z %2$d</string>
+    <string name="next">Dalej</string>
+    <string name="back">Wstecz</string>
+
+    <string name="welcome_title">Własny serwer SUPLA, na tym telefonie</string>
+    <string name="welcome_text">SuplaDroid uruchamia tutaj SUPLA Cloud, serwer dla urządzeń i bazę danych. Przełączniki, czujniki i aplikacja SUPLA łączą się z tym telefonem przez domowe Wi-Fi, bez chmury publicznej.</string>
+    <string name="welcome_needs">Czego potrzeba</string>
+    <string name="welcome_need_power">Ładowarki. Telefon pracuje całą dobę, więc niech będzie podłączony.</string>
+    <string name="welcome_need_wifi">Domowego Wi-Fi, tej samej sieci co urządzenia.</string>
+    <string name="welcome_need_space">Około 1 GB wolnego miejsca. Teraz wolne: %1$s.</string>
+
+    <string name="account_title">Konto do Clouda</string>
+    <string name="account_text">Tym logujesz się do SUPLA Cloud na tym telefonie i w aplikacji SUPLA. Dane zostają tutaj, nic nie jest nigdzie wysyłane.</string>
+    <string name="email">E-mail</string>
+    <string name="password">Hasło, co najmniej 8 znaków</string>
+    <string name="password_again">Hasło jeszcze raz</string>
+    <string name="error_email">To nie wygląda na adres e-mail.</string>
+    <string name="error_password">Hasło musi mieć co najmniej 8 znaków.</string>
+    <string name="error_password_again">Hasła się różnią.</string>
+
+    <string name="background_title">Pozwól pracować w tle</string>
+    <string name="background_text">Android zatrzymuje aplikacje, które długo działają przy wygaszonym ekranie. Serwer musi działać bez przerwy, więc potrzebuje wyjątku od oszczędzania baterii.</string>
+    <string name="background_allow">Zezwól</string>
+    <string name="background_done">Gotowe: oszczędzanie baterii nie rusza SuplaDroid.</string>
+    <string name="background_samsung">Na Samsungu sprawdź też Ustawienia → Bateria → Limity użycia w tle: SuplaDroid nie może być na liście aplikacji uśpionych.</string>
+    <string name="background_xiaomi">Na Xiaomi włącz też Autostart dla SuplaDroid (Zabezpieczenia → Uprawnienia → Autostart) i ustaw oszczędzanie baterii na Bez ograniczeń.</string>
+    <string name="background_huawei">Na Huawei otwórz Ustawienia → Bateria → Uruchamianie aplikacji i ustaw SuplaDroid na Zarządzaj ręcznie, z trzema przełącznikami włączonymi.</string>
+    <string name="background_other">Jeśli telefon ma własny menedżer baterii, dodaj SuplaDroid do aplikacji, których nie wolno zatrzymywać.</string>
+    <string name="install">Zainstaluj i uruchom</string>
+
+    <string name="progress_title">Zakładanie serwera</string>
+    <string name="progress_text">Pierwsze uruchomienie trwa od jednej do trzech minut. Telefon można w tym czasie zablokować.</string>
+    <string name="stage_programs">Rozpakowanie programów</string>
+    <string name="stage_database">Przygotowanie bazy danych</string>
+    <string name="stage_cloud">Przygotowanie Clouda</string>
+    <string name="stage_services">Uruchomienie usług</string>
+    <string name="failed_title">Serwer nie wystartował</string>
+    <string name="failed_text">Niżej ostatnie linie dziennika. Spróbuj jeszcze raz; jeśli błąd się powtarza, one mówią dlaczego.</string>
+    <string name="try_again">Spróbuj ponownie</string>
+
+    <string name="status_address">Adres telefonu</string>
+    <string name="status_no_network">brak sieci</string>
+    <string name="status_cloud">Cloud w przeglądarce</string>
+    <string name="status_devices">Serwer dla urządzeń i aplikacji</string>
+    <string name="status_account">Konto</string>
+    <string name="status_services">Usługi</string>
+    <string name="status_battery">Bateria</string>
+    <string name="status_charging">%1$d%%, ładuje się</string>
+    <string name="status_not_charging">%1$d%%, nie ładuje się</string>
+    <string name="status_stopped">Serwer jest zatrzymany.</string>
+    <string name="status_starting">Serwer się uruchamia…</string>
+    <string name="status_stopping">Serwer się zatrzymuje…</string>
     <string name="start">Uruchom</string>
     <string name="stop">Zatrzymaj</string>
+    <string name="log_show">Pokaż dziennik</string>
+    <string name="log_hide">Ukryj dziennik</string>
+    <string name="service_mariadb">Baza danych (MariaDB)</string>
+    <string name="service_php_fpm">Programy Clouda (PHP)</string>
+    <string name="service_nginx">Serwer WWW (nginx)</string>
+    <string name="service_supla_server">Serwer SUPLA</string>
+    <string name="service_supla_scheduler">Harmonogramy</string>
+    <string name="service_supervisor">Nadzór</string>
+    <string name="service_phone_device">Ten telefon jako urządzenie</string>
+    <string name="show_password">Pokaż hasło</string>
 </resources>
