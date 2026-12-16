@@ -13,6 +13,7 @@ class BootReceiver : BroadcastReceiver() {
         if (!paths.configured || paths.stoppedByUser.exists()) return
         val start = Intent(context, ServerService::class.java).setAction(ServerService.ACTION_START)
             .putExtra(ServerService.EXTRA_BOOT, intent.action == Intent.ACTION_BOOT_COMPLETED)
+            .putExtra(ServerService.EXTRA_REASON, if (intent.action == Intent.ACTION_BOOT_COMPLETED) "boot" else "update")
         if (Build.VERSION.SDK_INT >= 26) context.startForegroundService(start) else context.startService(start)
     }
 }

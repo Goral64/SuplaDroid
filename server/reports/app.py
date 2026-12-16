@@ -26,9 +26,9 @@ FIELDS = {
     "setup_seconds": (int, None), "setup_stage": (str, 80), "restore": (str, 20),
     "uptime_h": (int, None), "boot_start": (bool, None),
     "services": (dict, None), "devices": (int, None), "channels": (int, None), "clients": (int, None),
-    "log": (str, 6000),
+    "log": (str, 6000), "from": (str, 20), "start": (str, 10), "start_minutes": (int, None),
 }
-EVENTS = {"daily", "setup_done", "setup_failed", "start_failed", "test"}
+EVENTS = {"daily", "setup_done", "setup_failed", "start_failed", "updated", "test"}
 ID = re.compile(r"^[0-9a-f-]{36}$")
 
 lock = threading.Lock()

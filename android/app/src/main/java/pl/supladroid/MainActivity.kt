@@ -4,8 +4,10 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityManager
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Configuration
 import android.net.Uri
+import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -20,7 +22,6 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import org.json.JSONObject
 import java.io.File
 import pl.supladroid.ServerService.Companion.State
 
@@ -28,6 +29,9 @@ import pl.supladroid.ServerService.Companion.State
  * The only screen. Until the server is set up it is a short wizard (what it is, account,
  * background work, install); after that it shows the state of the server.
  */
+/** The services suplad runs (the phone device only when it can), in its order. */
+private val KNOWN_SERVICES = listOf("mariadb", "php-fpm", "nginx", "supla-server", "supla-scheduler", "supervisor")
+
 class MainActivity : Activity() {
     companion object {
         private const val REQUEST_BACKUP = 1
@@ -63,6 +67,8 @@ class MainActivity : Activity() {
     @Volatile private var chargerBusy = false
     @Volatile private var services: List<Pair<String, Boolean>> = emptyList()
     private var lastServicesCheck = 0L
+    @Volatile private var checkingServices = false
+    private var blink = false
 
     private var refresh: (() -> Unit)? = null
     private val tick = object : Runnable {
@@ -98,6 +104,9 @@ class MainActivity : Activity() {
         if (screen == Screen.BACKGROUND) show(Screen.BACKGROUND)
         // The app often stays open for days: look for a new version on coming back too (at most every 15 min).
         if (screen == Screen.STATUS || screen == Screen.MORE) Updater.checkNow(this) { runOnUiThread { refresh?.invoke() } }
+        // After an update some phones (Xiaomi without Autostart) never tell the app it was replaced, and
+        // the system may also have closed the server. Unless the user stopped it, opening the app starts it.
+        if (paths.configured && !paths.stoppedByUser.exists() && ServerService.state == State.STOPPED) startServer(null, null, reason = "open")
         handler.post(tick)
     }
 
@@ -486,7 +495,9 @@ class MainActivity : Activity() {
             val state = ServerService.state
             val running = state == State.RUNNING
             val ip = ServerService.address
-            address.text = if (running && ip != null) ip else "—"
+            // Stopped, the address is still worth knowing: it is where the server will be.
+            val shown = if (running) ip else if (state == State.STOPPED) ServerService.localAddress(this) else null
+            address.text = shown ?: "—"
             note.text = when (state) {
                 State.RUNNING -> if (ip == null) getString(R.string.status_no_network) else ""
                 State.STARTING -> getString(R.string.status_starting)
@@ -501,12 +512,21 @@ class MainActivity : Activity() {
             devices.text = if (running && ip != null) "$ip  ·  2016 TLS, 2015" else "—"
             battery.text = batteryText() ?: "—"
 
-            checkServices(running)
+            checkServices(state)
+            blink = !blink
             grid.removeAllViews()
-            for ((name, on) in services) {
+            // Before the first answer (say, right after an update) the usual list, all still dark.
+            val list = services.ifEmpty { KNOWN_SERVICES.map { it to false } }
+            for ((name, on) in list) {
                 val line = Ui.row(this)
                 val lamp = Ui.lamp(this)
-                Ui.setLamp(this, lamp, if (!running) Ui.Lamp.OFF else if (on) Ui.Lamp.ON else Ui.Lamp.FAILED)
+                // Starting, each service lights up as it comes; the ones still on the way blink.
+                Ui.setLamp(this, lamp, when (state) {
+                    State.RUNNING, State.FAILED -> if (on) Ui.Lamp.ON else Ui.Lamp.FAILED
+                    State.STARTING -> if (on) Ui.Lamp.ON else if (blink) Ui.Lamp.BUSY else Ui.Lamp.OFF
+                    State.STOPPING -> if (!on) Ui.Lamp.OFF else if (blink) Ui.Lamp.BUSY else Ui.Lamp.ON
+                    State.STOPPED -> Ui.Lamp.OFF
+                })
                 line.addView(lamp)
                 val label = resources.getIdentifier("service_" + name.replace('-', '_'), "string", packageName)
                 line.addView(Ui.body(this, if (label != 0) getString(label) else name))
@@ -516,7 +536,7 @@ class MainActivity : Activity() {
             val busy = state == State.STARTING || state == State.STOPPING
             action.isEnabled = !busy
             action.text = getString(if (running) R.string.stop else R.string.start).uppercase()
-            action.setOnClickListener { if (running) stopServer() else startServer(null, null) }
+            action.setOnClickListener { if (running) stopServer() else startServer(null, null, reason = "button") }
         }
     }
 
@@ -533,6 +553,8 @@ class MainActivity : Activity() {
             refresh?.invoke()
         }
         update.addView(updateButton, Ui.lp(this, 14f))
+        // Play Protect does not know apps from outside the store, and lately calls this one harmful.
+        update.addView(Ui.body(this, getString(R.string.update_protect), Ui.MUTED), Ui.lp(this, 12f))
         update.tag = {
             val release = Updater.available
             update.visibility = if (release != null) View.VISIBLE else View.GONE
@@ -753,10 +775,17 @@ class MainActivity : Activity() {
     }
 
     /** suplad status takes a moment, so it runs every ten seconds off the main thread. */
-    private fun checkServices(running: Boolean) {
+    /** Every 10 s while running, every 2 s while starting or stopping, to light the lamps one by one. */
+    private fun checkServices(state: State) {
+        if (state == State.STOPPED) {
+            if (services.any { it.second }) services = services.map { it.first to false }
+            return
+        }
         val now = System.currentTimeMillis()
-        if (!running || now - lastServicesCheck < 10_000) return
+        val every = if (state == State.STARTING || state == State.STOPPING) 2_000 else 10_000
+        if (checkingServices || now - lastServicesCheck < every) return
         lastServicesCheck = now
+        checkingServices = true
         Thread {
             val found = ArrayList<Pair<String, Boolean>>()
             try {
@@ -766,16 +795,20 @@ class MainActivity : Activity() {
                 })
             } catch (_: Exception) {
             }
-            services = found
+            // While a new version unpacks its programs suplad may not answer at all: keep the list.
+            if (found.isNotEmpty()) services = found
+            checkingServices = false
         }.start()
     }
 
-    private fun batteryText(): String? = try {
-        val json = JSONObject(paths.phoneJson.readText())
-        val level = json.getInt("battery")
-        getString(if (json.getInt("charging") == 1) R.string.status_charging else R.string.status_not_charging, level)
-    } catch (_: Exception) {
-        null
+    /** Straight from the system, so it is right also while the server is stopped (it writes phone.json only when running). */
+    private fun batteryText(): String? {
+        val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return null
+        val level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+        if (level < 0 || scale <= 0) return null
+        val charging = battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+        return getString(if (charging) R.string.status_charging else R.string.status_not_charging, level * 100 / scale)
     }
 
     private fun accountEmail(): String? = try {
@@ -837,8 +870,9 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun startServer(email: String?, password: String?, restore: File? = null) {
+    private fun startServer(email: String?, password: String?, restore: File? = null, reason: String? = null) {
         val intent = Intent(this, ServerService::class.java).setAction(ServerService.ACTION_START)
+        if (reason != null) intent.putExtra(ServerService.EXTRA_REASON, reason)
         if (restore != null) intent.putExtra(ServerService.EXTRA_RESTORE, restore.absolutePath)
         else {
             if (email != null) intent.putExtra(ServerService.EXTRA_EMAIL, email)

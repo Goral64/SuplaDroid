@@ -94,11 +94,12 @@
     <string name="update_title">New version</string>
     <string name="update_text">SuplaDroid %1$s is out (this is %2$s). The update keeps the data; the server restarts by itself after it.</string>
     <string name="update_install">Download and install</string>
+    <string name="update_protect">Android may warn that the app is unknown or even harmful, because it does not come from the Play Store. Then choose "More details" and "Install anyway" (or "Install without scanning").</string>
     <string name="update_downloading">Downloading %1$s… The installer opens when it is done.</string>
     <string name="update_failed">The download failed. Try again later.</string>
     <string name="reports_title">Anonymous reports</string>
     <string name="reports_tick">Send anonymous reports</string>
-    <string name="reports_what">Once a day, and when setting up fails: the phone model, Android, memory, which services run and how many devices there are. Never the e-mail, passwords, addresses or device names. They help me see which phones SuplaDroid works on and where it trips up. Off by default, you can change it later.</string>
+    <string name="reports_what">Once a day, after an update, and when setting up fails: the phone model, Android, memory, which services run and how many devices there are. Never the e-mail, passwords, addresses or device names. They help me see which phones SuplaDroid works on and where it trips up. Off by default, you can change it later.</string>
     <string name="reports_show">Show what is sent</string>
     <string name="reports_off">Off. Nothing is sent.</string>
     <string name="reports_none">On. Nothing sent yet.</string>

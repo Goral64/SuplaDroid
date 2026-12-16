@@ -42,6 +42,16 @@ local_ip() {
 
 is_running() { pgrep -f "$1" >/dev/null 2>&1; }
 
+# sed -i without its SELinux complaint: on some phones (Xiaomi) it cannot copy the file's security label
+# to the new copy and says so, though the edit is made. Other messages still show.
+sed_i() {
+	local err rc
+	err=$(sed -i "$@" 2>&1 >/dev/null)
+	rc=$?
+	[ -n "$err" ] && printf '%s\n' "$err" | grep -v 'file creation context' >&2
+	return $rc
+}
+
 db_ping() { mariadb-admin ping >/dev/null 2>&1; }
 
 load_secrets() {
@@ -478,13 +488,17 @@ supervise() {
 fix_cloud() {
 	# This server is not registered at autodiscover.supla.org, which answers {"error": "Forbidden."}:
 	# the ESP updates task took that for a list of updates and failed every two hours.
-	sed -i 's/if (is_array($updates)) {/if (is_array($updates) \&\& !isset($updates["error"])) {/' \
+	sed_i 's/if (is_array($updates)) {/if (is_array($updates) \&\& !isset($updates["error"])) {/' \
 		"$CLOUD/src/Command/Cyclic/SynchronizeEspUpdatesCommand.php" 2>/dev/null || true
+	# PHP 8.5 calls setAccessible() deprecated (it does nothing since 8.1), and the Cloud turns all
+	# messages on before this line runs: one "Deprecated" in the log for every console run.
+	sed_i '/$traceReflector->setAccessible(true);/d' \
+		"$CLOUD/vendor/symfony/error-handler/ErrorHandler.php" 2>/dev/null || true
 }
 
 refresh_cloud() {
 	msg "preparing the new Cloud files"
-	sed -i "s|supla.server_socket: .*|supla.server_socket: $SOCKET|" "$CLOUD/config/packages/supla.yaml"
+	sed_i "s|supla.server_socket: .*|supla.server_socket: $SOCKET|" "$CLOUD/config/packages/supla.yaml"
 	write_web_conf
 	write_cloud_env "$(local_ip)"
 	rm -f "$CONF/ip"
@@ -501,11 +515,11 @@ cmd_start() {
 	# Always fresh, so fixes in the web server settings reach existing installs too.
 	write_web_conf
 	start_db
+	fix_cloud
 	[ -f "$CLOUD/.env.local" ] || refresh_cloud
 	# Settings from before 0.3.2 had no sender address: every e-mail of the Cloud failed. A new
 	# .env.local comes with the address check below.
 	grep -q '^SUPLA_MAILER_FROM=$' "$CLOUD/.env.local" && rm -f "$CONF/ip"
-	fix_cloud
 	sync_ip
 	start_services
 	if [ -f "$RUN/supervisor.pid" ] && kill -0 "$(cat "$RUN/supervisor.pid")" 2>/dev/null; then
@@ -672,7 +686,8 @@ cmd_setup() {
 		rm -f "$SDR/tmp/cloud.tar.gz"
 	fi
 	# The Cloud has the supla-server socket path hard-coded.
-	sed -i "s|supla.server_socket: .*|supla.server_socket: $SOCKET|" "$CLOUD/config/packages/supla.yaml"
+	sed_i "s|supla.server_socket: .*|supla.server_socket: $SOCKET|" "$CLOUD/config/packages/supla.yaml"
+	fix_cloud
 
 	write_web_conf
 	rm -f "$CONF/ip"
@@ -712,7 +727,7 @@ EOF
 		if [ -z "${USER_EMAIL:-}" ]; then
 			USER_EMAIL=$(mariadb -u root -N supla -e "SELECT email FROM supla_user ORDER BY id LIMIT 1")
 			[ -n "$USER_EMAIL" ] || die "no account in the backup"
-			sed -i "s|^USER_EMAIL=.*|USER_EMAIL=$USER_EMAIL|" "$CONF/secrets"
+			sed_i "s|^USER_EMAIL=.*|USER_EMAIL=$USER_EMAIL|" "$CONF/secrets"
 		fi
 	fi
 

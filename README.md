@@ -11,7 +11,7 @@ telefonach, dlatego szukam chętnych do testów.
 
 ## Aplikacja (APK)
 
-1. Na telefonie pobierz [SuplaDroid-0.3.2.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.3.2/SuplaDroid-0.3.2.apk).
+1. Na telefonie pobierz [SuplaDroid-0.3.3.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.3.3/SuplaDroid-0.3.3.apk).
 2. Otwórz pobrany plik. Android zapyta, czy pozwolić przeglądarce instalować aplikacje. Zezwól i wróć do
    instalacji. Jeśli pojawi się ostrzeżenie Play Protect, wybierz „Zainstaluj mimo to”. Komunikat, że
    aplikacja nie jest zgodna z telefonem, oznacza 32-bitowego Androida albo Androida starszego niż 7: na
@@ -179,7 +179,8 @@ który pójdzie. Raporty pomagają mi zobaczyć, na jakich telefonach SuplaDroid
 W raporcie jest: losowy numer instalacji (żeby odróżnić telefony, nie ludzi), wersja aplikacji i Clouda,
 producent i model telefonu, wersja Androida, RAM, wolne miejsce, zgoda na pracę w tle, które usługi
 działają, od ilu godzin, liczba urządzeń, kanałów i aplikacji klienckich. Gdy zakładanie serwera się nie
-uda, dochodzi etap i ostatnie linie dziennika, z wyciętymi adresami IP i e-mailami.
+uda, dochodzi etap i ostatnie linie dziennika, z wyciętymi adresami IP i e-mailami. Po aktualizacji
+aplikacja wysyła jeszcze jeden raport: z jakiej wersji, czy serwer wstał sam i po ilu minutach.
 
 Nigdy nie ma w nim e-maila, haseł, adresów IP, nazw urządzeń ani ich identyfikatorów. Raporty trafiają
 na mój serwer (`supladroid.goral64.pl`), odbiornik nie zapisuje adresów nadawców i kasuje raporty starsze

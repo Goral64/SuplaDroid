@@ -26,10 +26,11 @@ object Bootstrap {
         return "${info.versionCode} ${info.lastUpdateTime}"
     }
 
-    fun install(context: Context, paths: Paths, log: (String) -> Unit) {
+    /** True when the programs of an older version were replaced. */
+    fun install(context: Context, paths: Paths, log: (String) -> Unit): Boolean {
         val stamp = stamp(context)
         val update = isInstalled(paths)
-        if (update && paths.installedMarker.readText().trim() == stamp) return
+        if (update && paths.installedMarker.readText().trim() == stamp) return false
         if (update) {
             log("New app version, replacing the server programs...")
             Shell.suplad(paths, "stop", log)
@@ -104,6 +105,7 @@ object Bootstrap {
         }
         paths.installedMarker.writeText("$stamp\n")
         log("Programs ready.")
+        return update
     }
 
     /** Moves the data from the old programs into the new ones; both are on the same disk, so it is quick. */

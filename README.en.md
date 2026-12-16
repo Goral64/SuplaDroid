@@ -11,7 +11,7 @@ so I am looking for testers.
 
 ## The app (APK)
 
-1. On the phone, download [SuplaDroid-0.3.2.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.3.2/SuplaDroid-0.3.2.apk).
+1. On the phone, download [SuplaDroid-0.3.3.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.3.3/SuplaDroid-0.3.3.apk).
 2. Open the downloaded file. Android asks whether the browser may install apps. Allow it and go back to
    the installation. If Play Protect warns you, choose "Install anyway". A message that the app is not
    compatible with the phone means a 32-bit Android or an Android older than 7: SuplaDroid will not run
@@ -182,7 +182,8 @@ A report holds: a random number for the installation (to tell phones apart, not 
 versions, the phone maker and model, the Android version, RAM, free space, whether background work is
 allowed, which services run, for how many hours, and the number of devices, channels and client apps.
 When setting up fails, it adds the stage and the last lines of the log, with IP addresses and e-mails cut
-out.
+out. After an update the app sends one more report: from which version, and whether the server came up by
+itself and after how many minutes.
 
 It never holds the e-mail, passwords, IP addresses, device names or their identifiers. Reports go to my
 server (`supladroid.goral64.pl`); the receiver does not store the senders' addresses and deletes reports
