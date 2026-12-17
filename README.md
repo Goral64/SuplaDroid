@@ -11,7 +11,7 @@ telefonach, dlatego szukam chętnych do testów.
 
 ## Aplikacja (APK)
 
-1. Na telefonie pobierz [SuplaDroid-0.3.7.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.3.7/SuplaDroid-0.3.7.apk).
+1. Na telefonie pobierz [SuplaDroid-0.3.8.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.3.8/SuplaDroid-0.3.8.apk).
 2. Otwórz pobrany plik. Android zapyta, czy pozwolić przeglądarce instalować aplikacje. Zezwól i wróć do
    instalacji. Jeśli pojawi się ostrzeżenie Play Protect, wybierz „Zainstaluj mimo to”. Komunikat, że
    aplikacja nie jest zgodna z telefonem, oznacza 32-bitowego Androida albo Androida starszego niż 7: na
@@ -27,7 +27,8 @@ przyciskiem, dane zostają. „Otwórz” przy adresie Clouda otwiera go w przeg
 Odinstalowanie aplikacji usuwa wszystko, razem z bazą.
 
 W Cloudzie pojawia się też urządzenie „SuplaDroid (host)”, czyli sam telefon: poziom baterii, ładowanie,
-temperatura baterii i wolne miejsce.
+temperatura baterii i wolne miejsce. Gdy w telefonie zostaje mniej niż 1 GB (albo 5% pamięci), aplikacja
+pokazuje powiadomienie, bo bez miejsca baza danych przestaje zapisywać.
 
 Telefon pracuje całą dobę na ładowarce, a bateria trzymana ciągle na 100% szybciej się zużywa i puchnie.
 Jeśli ładowarka jest w gniazdku SUPLA połączonym z tym serwerem, wybierz je w menu „Więcej” → „Ładowarka
@@ -49,7 +50,7 @@ jeśli przywracanie się nie uda.
 
 Serwerem można też zarządzać z przeglądarki na komputerze. W menu „Więcej” włączasz „Panel w przeglądarce”
 i otwierasz podany adres, np. `http://192.168.1.50:8081`. Logujesz się tym samym kontem co do Clouda.
-W panelu widać stan usług i baterię, można pobrać kopię zapasową na komputer, wgrać kopię z komputera
+W panelu widać stan usług, baterię i wolne miejsce, można pobrać kopię zapasową na komputer, wgrać kopię z komputera
 na telefon (przywracasz ją potem w aplikacji, przyciskiem w ramce na ekranie stanu), przejrzeć dziennik
 i uruchomić usługi ponownie. Panel jest domyślnie wyłączony. Włączaj go tylko w domowej sieci, bo telefon
 otwiera port w każdym Wi-Fi, do którego się podłączy. Po 5 złych hasłach panel blokuje adres na kwadrans.

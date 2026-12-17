@@ -60,6 +60,11 @@
     <string name="status_devices">Serwer dla urządzeń i aplikacji</string>
     <string name="status_account">Konto</string>
     <string name="status_services">Usługi</string>
+    <string name="status_space">Miejsce</string>
+    <string name="space_value">%1$s wolne · dane serwera %2$s</string>
+    <string name="space_low_title">Mało miejsca w telefonie</string>
+    <string name="space_low">Kończy się miejsce w telefonie. Gdy zabraknie go zupełnie, baza danych przestanie zapisywać i serwer może stanąć. Zwolnij trochę miejsca: usuń niepotrzebne zdjęcia, filmy albo aplikacje.</string>
+    <string name="channel_alerts">Ostrzeżenia</string>
     <string name="status_battery">Bateria</string>
     <string name="status_charging">%1$d%%, ładuje się</string>
     <string name="status_not_charging">%1$d%%, nie ładuje się</string>

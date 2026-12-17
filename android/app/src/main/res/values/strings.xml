@@ -61,6 +61,11 @@
     <string name="status_devices">Server for devices and the app</string>
     <string name="status_account">Account</string>
     <string name="status_services">Services</string>
+    <string name="status_space">Storage</string>
+    <string name="space_value">%1$s free · server data %2$s</string>
+    <string name="space_low_title">The phone is low on space</string>
+    <string name="space_low">The phone is running out of space. When it is full, the database stops saving and the server may stop. Free some space: delete photos, videos or apps you do not need.</string>
+    <string name="channel_alerts">Warnings</string>
     <string name="status_battery">Battery</string>
     <string name="status_charging">%1$d%%, charging</string>
     <string name="status_not_charging">%1$d%%, not charging</string>

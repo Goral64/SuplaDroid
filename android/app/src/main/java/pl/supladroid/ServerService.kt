@@ -48,6 +48,8 @@ class ServerService : Service() {
         @Volatile var restoreNote = 0
         private const val CHANNEL = "server"
         private const val NOTIFICATION_ID = 1
+        private const val ALERTS = "alerts"
+        private const val SPACE_ID = 2
         private const val PREFS = "server"
         // Mobile data and VPN interfaces: their addresses are not reachable from the home network.
         private val MOBILE_INTERFACE = Regex("^(rmnet|ccmni|pdp|v4-|clat|dummy|tun|ppp|seth|radio|epdg|p2p|umts).*")
@@ -119,6 +121,8 @@ class ServerService : Service() {
         if (Build.VERSION.SDK_INT >= 26) {
             val channel = NotificationChannel(CHANNEL, getString(R.string.channel_name), NotificationManager.IMPORTANCE_LOW)
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+            val alerts = NotificationChannel(ALERTS, getString(R.string.channel_alerts), NotificationManager.IMPORTANCE_DEFAULT)
+            getSystemService(NotificationManager::class.java).createNotificationChannel(alerts)
         }
     }
 
@@ -275,6 +279,8 @@ class ServerService : Service() {
                         R.string.restore_back else R.string.restore_lost
                 }
             }
+            // Kept only while it may still be needed: when even going back failed.
+            if (restoreNote != R.string.restore_lost) before.delete()
         } finally {
             file.delete()
             restoring = false
@@ -319,11 +325,40 @@ class ServerService : Service() {
                 // Turning the hotspot on or off does not change the default network, so look again.
                 updateState()
                 writePhoneReadings()
+                checkSpace()
             } catch (e: Exception) {
                 log("Phone readings: $e")
             }
             Reports.sendDaily(this@ServerService, paths)
         }
+    }
+
+    /** One notification when the phone runs short of space, the next only after it had room again. */
+    private fun checkSpace() {
+        val space = Storage.read(paths)
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val warned = prefs.getBoolean("space_warned", false)
+        if (space.low == warned) return
+        prefs.edit().putBoolean("space_warned", space.low).apply()
+        val manager = getSystemService(NotificationManager::class.java)
+        if (!space.low) {
+            manager.cancel(SPACE_ID)
+            return
+        }
+        log("Low on space: ${space.text(this)}")
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val text = getString(R.string.space_low)
+        @Suppress("DEPRECATION")
+        val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, ALERTS) else Notification.Builder(this)
+        manager.notify(SPACE_ID, builder
+            .setSmallIcon(android.R.drawable.stat_notify_error)
+            .setContentTitle(getString(R.string.space_low_title))
+            .setContentText(text)
+            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build())
     }
 
     /** Battery and storage for the phone device; written whole and renamed, so it is never read half done. */

@@ -502,6 +502,15 @@ class MainActivity : Activity() {
         batteryRow.addView(battery)
         content.addView(batteryRow, Ui.lp(this, 18f))
 
+        val spaceRow = Ui.row(this)
+        spaceRow.addView(Ui.label(this, getString(R.string.status_space)), LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = Ui.dp(this@MainActivity, 16f) })
+        val space = Ui.value(this, "—")
+        spaceRow.addView(space)
+        content.addView(spaceRow, Ui.lp(this, 8f))
+        val spaceNote = Ui.body(this, getString(R.string.space_low), Ui.BAD)
+        content.addView(spaceNote, Ui.lp(this, 4f))
+
         content.addView(Ui.spacer(this, 0f), LinearLayout.LayoutParams(1, 0, 1f))
         val action = Ui.button(this, "") {}
         content.addView(action, Ui.lp(this, 18f))
@@ -545,6 +554,10 @@ class MainActivity : Activity() {
             updateRefresh()
             devices.text = if (running && ip != null) "$ip  ·  2016 TLS, 2015" else "—"
             battery.text = batteryText() ?: "—"
+            val room = Storage.read(paths)
+            space.text = room.text(this)
+            space.setTextColor(if (room.low) Ui.BAD else Ui.INK)
+            spaceNote.visibility = if (room.low) View.VISIBLE else View.GONE
 
             checkServices(state)
             blink = !blink

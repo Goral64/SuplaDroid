@@ -623,6 +623,8 @@ cmd_start() {
 	write_web_conf
 	start_db
 	fix_cloud
+	# Backups the app made but never handed over (it was closed in between) only take room.
+	[ -n "${SUPLADROID_APP:-}" ] && find "$SDR/backups" -name '*.tar.gz' -mmin +60 -delete 2>/dev/null
 	(fix_timezone) || msg "warning: could not set the account time zone"
 	[ -f "$CLOUD/.env.local" ] || refresh_cloud
 	# Settings from before 0.3.2 had no sender address: every e-mail of the Cloud failed. A new
@@ -714,6 +716,13 @@ cmd_info() {
 	echo "  Server for devices:   $ip  (ports 2016 TLS, 2015)"
 	echo "  Server for the app:   $ip"
 	[ -f "$CONF/secrets" ] && . "$CONF/secrets" && echo "  Account:              $USER_EMAIL"
+	local free floor db
+	read -r free floor < <(space_kb)
+	db=$(du -sk "$PREFIX/var/lib/mysql" 2>/dev/null | cut -f1)
+	if [ -n "$free" ]; then
+		echo "  Storage:              $((free / 1024)) MB free, database $((${db:-0} / 1024)) MB"
+		[ "$free" -lt "$floor" ] && echo "  Warning:              the phone is low on space, free some up"
+	fi
 	echo
 }
 
@@ -852,12 +861,26 @@ EOF
 	cmd_start
 }
 
+# Free space where the server keeps its data, and the floor it should not go below: 1 GB or 5%
+# of the storage, whichever is more. In kB: "free floor".
+space_kb() {
+	df -Pk "$SDR" 2>/dev/null | awk 'NR == 2 { floor = $2 / 20; if (floor < 1000000) floor = 1000000; print $4, int(floor) }'
+}
+
 # A backup is a .tar.gz laid out like a SuplaOS full backup: manifest.json first, the Cloud
 # database in dumps/supla.sql. SuplaDroid adds conf/ (secrets, supla-server certificate) and
 # phone/ (identity of the phone device), so a restore keeps logins and devices as they were.
 cmd_backup() {
 	[ -f "$CONF/secrets" ] || die "nothing to back up yet, run: suplad setup"
 	load_secrets
+	# The packed backup is smaller than the database files; with less room than that, a full
+	# phone would stop the database.
+	local free floor need
+	read -r free floor < <(space_kb)
+	need=$(du -sk "$PREFIX/var/lib/mysql/supla" 2>/dev/null | cut -f1)
+	if [ -n "$free" ] && [ $((free - ${need:-0})) -lt "$floor" ]; then
+		die "not enough free space for a backup: $((free / 1024)) MB free"
+	fi
 	local out=${1:-} dir started=0 tmp="$SDR/tmp/backup" parts="manifest.json conf dumps"
 	if [ -z "$out" ]; then
 		# In Termux the home folder, which other apps can open through the file picker, or

@@ -85,6 +85,14 @@ function state(): array {
         if (preg_match('/^SuplaDroid (\S+) \(Cloud (\S+)\)/', $line, $m)) [$s['version'], $s['cloud']] = [$m[1], $m[2]];
         elseif (preg_match('/^\s+(\S+)\s+(running|STOPPED)$/', $line, $m)) $s['services'][$m[1]] = $m[2] === 'running';
         elseif (preg_match('/^\s+Account:\s+(\S+)/', $line, $m)) $s['account'] = $m[1];
+        elseif (preg_match('/^\s+Storage:\s+(\d+) MB free, database (\d+) MB/', $line, $m)) $s['space'] = ['free' => (int)$m[1], 'db' => (int)$m[2], 'low' => false];
+        elseif (preg_match('/^\s+Warning:.*low on space/', $line) && isset($s['space'])) $s['space']['low'] = true;
+    }
+    // In Termux every suplad backup stays in the home folder (or Downloads) until someone deletes it.
+    if (!$IN_APP) {
+        $home = getenv('HOME') ?: '';
+        $files = array_merge(glob("$home/supladroid-*.tar.gz") ?: [], glob("$home/storage/downloads/supladroid-*.tar.gz") ?: []);
+        $s['backups'] = ['count' => count($files), 'bytes' => array_sum(array_map('filesize', $files))];
     }
     $phone = $IN_APP ? json_decode((string)@file_get_contents("$SDR/run/phone.json"), true) : null;
     if (is_array($phone)) $s['battery'] = ['level' => $phone['battery'] ?? null, 'charging' => !empty($phone['charging'])];
@@ -107,6 +115,19 @@ function backup_info(string $file): ?array {
     if (!$ours && !in_array('supla', $m['addons'] ?? [], true)) return null;
     return ['suplaos' => !$ours, 'account' => $m['account'] ?? '', 'created' => substr($m['created'] ?? '', 0, 10),
         'cloud' => $m['cloud'] ?? ''];
+}
+
+// The same floor as suplad: 1 GB or 5% of the storage, whichever is more.
+function size_text(float $bytes): string {
+    [$value, $unit] = $bytes >= 1e9 ? [$bytes / 1e9, 'GB'] : ($bytes >= 1e6 ? [$bytes / 1e6, 'MB'] : [max(1, $bytes / 1e3), 'kB']);
+    return number_format($value, $value < 10 ? 1 : 0, t(',', '.'), ' ') . " $unit";
+}
+
+function space_low_after(int $bytes): bool {
+    global $SDR;
+    $free = @disk_free_space($SDR);
+    $total = @disk_total_space($SDR);
+    return $free !== false && $total !== false && $free - $bytes < max(1e9, $total / 20);
 }
 
 // The Cloud version suplad installs; a backup from a newer one cannot be restored here.
@@ -196,6 +217,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $part = "$INCOMING/upload.part";
         if (!$up || $up['error'] !== UPLOAD_ERR_OK || !move_uploaded_file($up['tmp_name'], $part)) {
             $error = t('Plik nie dotarł w całości.', 'The file did not arrive whole.');
+        } elseif (space_low_after(0)) {
+            unlink($part);
+            $error = t('Za mało miejsca w telefonie, żeby zostawić na nim kopię. Najpierw zwolnij trochę miejsca.',
+                'The phone has too little space to keep the backup. Free some space first.');
         } elseif (!($info = backup_info($part))) {
             unlink($part);
             $error = t('To nie jest kopia SuplaDroid ani SuplaOS (bez hasła).', 'That is not a SuplaDroid or SuplaOS backup (without a password).');
@@ -325,8 +350,20 @@ $s = $signed ? state() : null;
   <div class="row"><span class="lamp <?= $on ? 'on' : 'failed' ?>" data-service="<?= h($name) ?>"></span><?= h($names[$name] ?? $name) ?></div>
 <?php endforeach ?>
 </div>
+<?php if (!$IN_APP): ?>
+<p><span class="label"><?= t('Bateria', 'Battery') ?></span> <span class="muted"><?= t('— tylko w aplikacji SuplaDroid, tak jak telefon jako urządzenie', '— only in the SuplaDroid app, like the phone as a device') ?></span></p>
+<?php endif ?>
 <?php if (isset($s['battery'])): ?>
 <p><span class="label"><?= t('Bateria', 'Battery') ?></span> <span class="mono" id="battery"><?= (int)$s['battery']['level'] ?>%<?= $s['battery']['charging'] ? t(', ładuje się', ', charging') : t(', nie ładuje się', ', not charging') ?></span></p>
+<?php endif ?>
+<?php if (isset($s['space'])): ?>
+<p><span class="label"><?= t('Miejsce', 'Storage') ?></span> <span class="mono<?= $s['space']['low'] ? ' bad' : '' ?>"><?= size_text($s['space']['free'] * 1048576) ?> <?= t('wolne', 'free') ?> · <?= t('baza', 'database') ?> <?= size_text($s['space']['db'] * 1048576) ?></span></p>
+<?php if ($s['space']['low']): ?><p class="bad"><?= t('Kończy się miejsce w telefonie. Gdy zabraknie go zupełnie, baza danych przestanie zapisywać i serwer może stanąć. Zwolnij trochę miejsca.',
+    'The phone is running out of space. When it is full, the database stops saving and the server may stop. Free some space.') ?></p><?php endif ?>
+<?php endif ?>
+<?php if (!empty($s['backups']['count'])): ?>
+<p class="muted"><?= t("Kopie zapasowe w Termuksie: {$s['backups']['count']}, razem " . size_text($s['backups']['bytes']) . '. Stare możesz usunąć.',
+    "Backups in Termux: {$s['backups']['count']}, " . size_text($s['backups']['bytes']) . ' in all. Old ones can go.') ?></p>
 <?php endif ?>
 <form method="post" onsubmit="return confirm('<?= t('Uruchomić usługi ponownie? Przez około minutę serwer i ten panel nie będą odpowiadać.', 'Restart the services? For about a minute the server and this panel will not answer.') ?>')">
   <input type="hidden" name="csrf" value="<?= $csrf ?>">
