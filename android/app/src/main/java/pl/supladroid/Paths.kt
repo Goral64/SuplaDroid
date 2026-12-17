@@ -13,8 +13,10 @@ class Paths(context: Context) {
     val suplad = File(bin, "suplad")
     val appLog = File(files, "app.log")
     val installedMarker = File(prefix, "etc/supladroid-bootstrap")
-    /** Written at the end of suplad setup; after that the server can start without asking anything. */
-    val configured get() = File(prefix, "var/lib/supladroid/conf/setup-done").exists()
+    /** Written at the end of suplad setup; after that the server can start without asking anything. Also looked
+     *  for in the new programs while an update moves the data there, so the app does not flash the setup screens. */
+    val configured get() = File(prefix, "var/lib/supladroid/conf/setup-done").exists() ||
+        File(staging, "var/lib/supladroid/conf/setup-done").exists()
     /** Set by Stop, cleared by Start: a server the user stopped stays stopped after a restart. */
     val stoppedByUser = File(files, "stopped")
     /** Phone readings for the phone device that suplad runs (supla-device-linux). */

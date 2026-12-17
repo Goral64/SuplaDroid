@@ -11,7 +11,7 @@ telefonach, dlatego szukam chętnych do testów.
 
 ## Aplikacja (APK)
 
-1. Na telefonie pobierz [SuplaDroid-0.3.3.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.3.3/SuplaDroid-0.3.3.apk).
+1. Na telefonie pobierz [SuplaDroid-0.3.4.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.3.4/SuplaDroid-0.3.4.apk).
 2. Otwórz pobrany plik. Android zapyta, czy pozwolić przeglądarce instalować aplikacje. Zezwól i wróć do
    instalacji. Jeśli pojawi się ostrzeżenie Play Protect, wybierz „Zainstaluj mimo to”. Komunikat, że
    aplikacja nie jest zgodna z telefonem, oznacza 32-bitowego Androida albo Androida starszego niż 7: na
@@ -42,6 +42,10 @@ który zapisujesz gdzie chcesz (Pobrane, dysk Google). Na nowym telefonie, albo 
 w kroku z kontem wybierasz „Przywróć z kopii” i wszystko wraca: konto, urządzenia, harmonogramy.
 Urządzenia łączą się same, jeśli nowy telefon ma ten sam adres IP. Kopię trzymaj w bezpiecznym miejscu,
 bo są w niej hasła.
+
+Na działającym serwerze kopię przywracasz przyciskiem „Przywróć z pliku” w menu „Więcej”. Zastępuje ona
+wszystko, co jest na serwerze. Przed przywróceniem aplikacja sama zapisuje obecny stan i wraca do niego,
+jeśli przywracanie się nie uda.
 
 Tak samo przywrócisz SUPLA Cloud z pełnej kopii [SuplaOS](https://github.com/Goral64/SuplaOS), jeśli
 była zrobiona bez hasła. Tędy da się też przenieść konto z publicznego SUPLA Cloud: SuplaOS przejmuje

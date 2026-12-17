@@ -36,6 +36,7 @@ class MainActivity : Activity() {
     companion object {
         private const val REQUEST_BACKUP = 1
         private const val REQUEST_RESTORE = 2
+        private const val REQUEST_RESTORE_HERE = 3
     }
 
     private lateinit var paths: Paths
@@ -66,6 +67,7 @@ class MainActivity : Activity() {
     @Volatile private var chargerName: String? = null
     @Volatile private var chargerBusy = false
     @Volatile private var services: List<Pair<String, Boolean>> = emptyList()
+    private var restoreHereNote = 0
     private var lastServicesCheck = 0L
     @Volatile private var checkingServices = false
     private var blink = false
@@ -126,7 +128,7 @@ class MainActivity : Activity() {
     }
 
     private fun wantedScreen(): Screen = when {
-        ServerService.state == State.STARTING && !paths.configured -> Screen.PROGRESS
+        ServerService.state == State.STARTING && !paths.configured && !ServerService.restoring -> Screen.PROGRESS
         ServerService.state == State.FAILED && !paths.configured -> Screen.PROGRESS
         paths.configured -> Screen.STATUS
         screen == null -> Screen.WELCOME
@@ -624,6 +626,13 @@ class MainActivity : Activity() {
         content.addView(backup, Ui.lp(this, 12f))
         val backupText = Ui.body(this, "", Ui.MUTED)
         content.addView(backupText, Ui.lp(this, 8f))
+        val restoreHere = Ui.quietButton(this, getString(R.string.restore_here)) {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQUEST_RESTORE_HERE)
+        }
+        content.addView(restoreHere, Ui.lp(this, 12f))
+        val restoreText = Ui.body(this, "", Ui.MUTED)
+        content.addView(restoreText, Ui.lp(this, 8f))
 
         section(content, R.string.charger_title)
         content.addView(Ui.body(this, getString(R.string.charger_text), Ui.MUTED), Ui.lp(this, 4f))
@@ -685,6 +694,16 @@ class MainActivity : Activity() {
             backupText.text = if (backupBusy) getString(R.string.backup_busy)
                 else if (backupNote != 0) getString(backupNote, backupName) else ""
             backupText.visibility = if (backupText.text.isEmpty()) View.GONE else View.VISIBLE
+            val state = ServerService.state
+            restoreHere.isEnabled = !ServerService.restoring && (state == State.RUNNING || state == State.STOPPED || state == State.FAILED)
+            restoreHere.alpha = if (restoreHere.isEnabled) 1f else 0.4f
+            restoreText.text = when {
+                ServerService.restoring -> getString(R.string.restore_busy)
+                restoreHereNote != 0 -> getString(restoreHereNote)
+                ServerService.restoreNote != 0 -> getString(ServerService.restoreNote)
+                else -> ""
+            }
+            restoreText.visibility = if (restoreText.text.isEmpty()) View.GONE else View.VISIBLE
 
             val charger = chargerName
             chargerText.text = when {
@@ -933,6 +952,42 @@ class MainActivity : Activity() {
                 }
                 file.delete()
                 refresh?.invoke()
+            }
+            REQUEST_RESTORE_HERE -> {
+                if (resultCode != RESULT_OK || uri == null) return
+                val file = File(filesDir, "restore.tar.gz")
+                restoreHereNote = R.string.restore_reading
+                refresh?.invoke()
+                Thread {
+                    val info = try {
+                        contentResolver.openInputStream(uri)!!.use { input -> file.outputStream().use { input.copyTo(it) } }
+                        Backup.read(file)
+                    } catch (_: Exception) {
+                        null
+                    }
+                    runOnUiThread {
+                        restoreHereNote = 0
+                        if (info == null) {
+                            file.delete()
+                            restoreHereNote = R.string.restore_bad
+                            refresh?.invoke()
+                            return@runOnUiThread
+                        }
+                        val what = if (info.fromSuplaOs) getString(R.string.restore_from_suplaos, info.created ?: "?")
+                            else getString(R.string.restore_from_supladroid, info.created ?: "?", info.account ?: "?")
+                        android.app.AlertDialog.Builder(this)
+                            .setTitle(R.string.restore_here_title)
+                            .setMessage(what + "\n\n" + getString(R.string.restore_here_warning))
+                            .setPositiveButton(R.string.restore_here_go) { _, _ ->
+                                ServerService.restoreNote = 0
+                                startServer(null, null, file, reason = "restore")
+                                refresh?.invoke()
+                            }
+                            .setNegativeButton(R.string.restore_cancel) { _, _ -> file.delete() }
+                            .setOnCancelListener { file.delete() }
+                            .show()
+                    }
+                }.start()
             }
             REQUEST_RESTORE -> {
                 if (resultCode != RESULT_OK || uri == null) return

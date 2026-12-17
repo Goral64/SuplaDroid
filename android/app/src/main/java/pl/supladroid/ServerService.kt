@@ -43,6 +43,9 @@ class ServerService : Service() {
         /** When the server came up, and whether a phone restart started it: for the reports. */
         @Volatile var startedAt = 0L
         @Volatile var bootStart = false
+        /** A backup is being restored over a working server (from "More"), and how the last one went. */
+        @Volatile var restoring = false
+        @Volatile var restoreNote = 0
         private const val CHANNEL = "server"
         private const val NOTIFICATION_ID = 1
         private const val PREFS = "server"
@@ -148,7 +151,9 @@ class ServerService : Service() {
                 val kind = if (restore == null) null
                     else Backup.read(File(restore))?.let { if (it.fromSuplaOs) "suplaos" else "supladroid" }
                 var rc = 0
-                if (!paths.configured && restore != null) {
+                if (paths.configured && restore != null) {
+                    replaceFrom(File(restore))
+                } else if (!paths.configured && restore != null) {
                     rc = Shell.suplad(paths, listOf("restore", restore), ::log)
                     if (rc == 0) File(restore).delete()
                 } else if (!paths.configured) {
@@ -244,6 +249,37 @@ class ServerService : Service() {
     }
 
     @Volatile private var lastStage: String? = null
+
+    /** Restores a backup over a working server. The current state is saved first and comes back when the
+     *  restore fails half way; the server then starts with whatever is in place. */
+    private fun replaceFrom(file: File) {
+        val before = File(filesDir, "before-restore.tar.gz")
+        restoring = true
+        restoreNote = 0
+        try {
+            log("Restoring a backup; saving the current state first...")
+            Shell.suplad(paths, "stop", ::log)
+            before.delete()
+            if (Shell.suplad(paths, listOf("backup", before.absolutePath), ::log) != 0 || !before.exists()) {
+                log("Could not save the current state, so nothing was restored.")
+                restoreNote = R.string.restore_kept
+                return
+            }
+            restoreNote = when {
+                Shell.suplad(paths, listOf("restore", file.absolutePath, "--force"), ::log) == 0 -> R.string.restore_done
+                // Refused before anything was touched (say, a backup from a newer Cloud).
+                paths.configured -> R.string.restore_kept
+                else -> {
+                    log("The restore failed, bringing back the previous state...")
+                    if (Shell.suplad(paths, listOf("restore", before.absolutePath, "--force"), ::log) == 0)
+                        R.string.restore_back else R.string.restore_lost
+                }
+            }
+        } finally {
+            file.delete()
+            restoring = false
+        }
+    }
 
     /** After an update: from which version, and whether the server came up by itself or only when the app
      *  was opened (some phones never tell the app it was replaced), with the minutes since the install. */

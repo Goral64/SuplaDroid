@@ -84,6 +84,16 @@
     <string name="restore_from_supladroid">Kopia SuplaDroid z %1$s, konto %2$s. Wszystko z niej zostanie odtworzone tutaj.</string>
     <string name="restore_from_suplaos">Kopia SuplaOS z %1$s. Przejdzie SUPLA Cloud: konta, urządzenia, harmonogramy. Logujesz się jak dotąd.</string>
     <string name="restore_cancel">Nie przywracaj</string>
+    <string name="restore_here">Przywróć z pliku</string>
+    <string name="restore_here_title">Przywrócić tę kopię?</string>
+    <string name="restore_here_warning">Zastąpi wszystko, co jest teraz na tym serwerze: konto, urządzenia, kanały i ustawienia. Przed przywróceniem zapiszę obecny stan i wrócę do niego, jeśli coś się nie uda. Serwer potem sam się uruchomi.</string>
+    <string name="restore_here_go">Przywróć</string>
+    <string name="restore_reading">Sprawdzam plik…</string>
+    <string name="restore_busy">Przywracam kopię, to potrwa kilka minut…</string>
+    <string name="restore_done">Kopia przywrócona.</string>
+    <string name="restore_kept">Nie udało się przywrócić kopii, nic nie zostało zmienione. Przyczyna jest w dzienniku.</string>
+    <string name="restore_back">Nie udało się przywrócić kopii, wrócił poprzedni stan. Przyczyna jest w dzienniku.</string>
+    <string name="restore_lost">Nie udało się przywrócić ani kopii, ani poprzedniego stanu. Przyczyna jest w dzienniku; udostępnij go na forum.</string>
     <string name="backup_make">Zrób kopię zapasową</string>
     <string name="backup_busy">Robię kopię…</string>
     <string name="backup_saved">Kopia zapisana: %1$s. Są w niej baza i hasła, trzymaj ją w bezpiecznym miejscu.</string>

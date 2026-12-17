@@ -85,6 +85,16 @@
     <string name="restore_from_supladroid">SuplaDroid backup from %1$s, account %2$s. Everything from it will be set up here.</string>
     <string name="restore_from_suplaos">SuplaOS backup from %1$s. The SUPLA Cloud comes over: accounts, devices, schedules. Log in as before.</string>
     <string name="restore_cancel">Do not restore</string>
+    <string name="restore_here">Restore from a file</string>
+    <string name="restore_here_title">Restore this backup?</string>
+    <string name="restore_here_warning">It replaces everything on this server now: the account, devices, channels and settings. The current state is saved first and comes back if something goes wrong. The server then starts by itself.</string>
+    <string name="restore_here_go">Restore</string>
+    <string name="restore_reading">Checking the file…</string>
+    <string name="restore_busy">Restoring the backup, this takes a few minutes…</string>
+    <string name="restore_done">Backup restored.</string>
+    <string name="restore_kept">Could not restore the backup, nothing was changed. The reason is in the log.</string>
+    <string name="restore_back">Could not restore the backup, the previous state is back. The reason is in the log.</string>
+    <string name="restore_lost">Could not restore the backup nor the previous state. The reason is in the log; share it on the forum.</string>
     <string name="backup_make">Make a backup</string>
     <string name="backup_busy">Making the backup…</string>
     <string name="backup_saved">Backup saved: %1$s. It holds the database and passwords, keep it safe.</string>

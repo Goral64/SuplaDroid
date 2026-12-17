@@ -11,7 +11,7 @@ so I am looking for testers.
 
 ## The app (APK)
 
-1. On the phone, download [SuplaDroid-0.3.3.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.3.3/SuplaDroid-0.3.3.apk).
+1. On the phone, download [SuplaDroid-0.3.4.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.3.4/SuplaDroid-0.3.4.apk).
 2. Open the downloaded file. Android asks whether the browser may install apps. Allow it and go back to
    the installation. If Play Protect warns you, choose "Install anyway". A message that the app is not
    compatible with the phone means a 32-bit Android or an Android older than 7: SuplaDroid will not run
@@ -42,6 +42,9 @@ wherever you like (Downloads, Google Drive). On a new phone, or after installing
 from a backup" in the account step and everything comes back: the account, devices, schedules. Devices
 reconnect by themselves if the new phone has the same IP address. Keep the backup safe, it holds the
 passwords.
+
+On a running server, "Restore from a file" in the "More" menu loads a backup. It replaces everything on
+the server. Before that the app saves the current state by itself and goes back to it if the restore fails.
 
 The same way you can bring over the SUPLA Cloud from a [SuplaOS](https://github.com/Goral64/SuplaOS) full
 backup made without a password. This is also a way to move an account from the public SUPLA Cloud:
