@@ -171,6 +171,34 @@ channels:
 EOF
 }
 
+# The account takes the phone's time zone and language. supla:user:create leaves the zone at
+# UTC (PHP's default here), so schedules ran an hour or two off and the Cloud showed no time
+# zone; with no language set, the Cloud saves the language of the first browser that opens it.
+# An account still at UTC was never set up by hand, so an empty or English language is
+# replaced as well. An account with any other zone is left alone.
+fix_timezone() {
+	local tz lang
+	tz=$(/system/bin/getprop persist.sys.timezone 2>/dev/null)
+	lang=$(/system/bin/getprop persist.sys.locale 2>/dev/null)
+	[ -n "$lang" ] || lang=$(/system/bin/getprop ro.product.locale 2>/dev/null)
+	lang=${lang%%-*}
+	case "$lang" in [a-z][a-z]) [ -f "$CLOUD/translations/messages.$lang.yml" ] || lang='' ;; *) lang='' ;; esac
+	case "$tz" in ''|UTC|*[!A-Za-z0-9_/+-]*) return 0 ;; esac
+	php -r 'exit(in_array($argv[1], timezone_identifiers_list()) ? 0 : 1);' "$tz" || return 0
+	[ -n "$(mariadb -u root -N supla -e "SELECT id FROM supla_user WHERE timezone = 'UTC' LIMIT 1")" ] || return 0
+	# Planned runs of repeating schedules were counted in UTC: drop them, and the Cloud's
+	# cyclic task plans them again in the new zone within a minute.
+	mariadb -u root supla -e "DELETE e FROM supla_scheduled_executions e
+			JOIN supla_schedule s ON s.id = e.schedule_id JOIN supla_user u ON u.id = s.user_id
+			WHERE u.timezone = 'UTC' AND e.consumed = 0 AND s.enabled = 1 AND s.mode <> 'once';
+		UPDATE supla_schedule s JOIN supla_user u ON u.id = s.user_id SET s.next_calculation_date = UTC_TIMESTAMP()
+			WHERE u.timezone = 'UTC' AND s.enabled = 1 AND s.mode <> 'once';
+		UPDATE supla_user SET locale = IF('$lang' = '', locale, '$lang')
+			WHERE timezone = 'UTC' AND (locale IS NULL OR locale = 'en');
+		UPDATE supla_user SET timezone = '$tz' WHERE timezone = 'UTC';" || return 1
+	msg "account time zone set to $tz${lang:+, language $lang}"
+}
+
 # Names for the phone's channels, once, in the phone's language. Only channels nobody named yet,
 # so a name given in the Cloud stays.
 name_phone_channels() {
@@ -595,6 +623,7 @@ cmd_start() {
 	write_web_conf
 	start_db
 	fix_cloud
+	(fix_timezone) || msg "warning: could not set the account time zone"
 	[ -f "$CLOUD/.env.local" ] || refresh_cloud
 	# Settings from before 0.3.2 had no sender address: every e-mail of the Cloud failed. A new
 	# .env.local comes with the address check below.

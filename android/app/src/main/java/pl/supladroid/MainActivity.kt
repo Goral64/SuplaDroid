@@ -521,6 +521,7 @@ class MainActivity : Activity() {
                 incoming.visibility = if (waiting > 0 && !ServerService.restoring) View.VISIBLE else View.GONE
                 incomingText.text = when {
                     info == null -> getString(R.string.restore_bad)
+                    Backup.newerCloud(info, paths) != null -> getString(R.string.restore_newer, info.cloud)
                     info.fromSuplaOs -> getString(R.string.restore_from_suplaos, info.created ?: "?")
                     else -> getString(R.string.restore_from_supladroid, info.created ?: "?", info.account ?: "?")
                 }
@@ -1059,6 +1060,15 @@ class MainActivity : Activity() {
 
     /** Asks before a backup replaces this server; one picked here is dropped on no, one from the panel waits. */
     private fun offerRestore(file: File, info: BackupInfo, fromPanel: Boolean) {
+        // A newer Cloud's database cannot be read here: say so now, before the server stops.
+        Backup.newerCloud(info, paths)?.let { cloud ->
+            if (!fromPanel) file.delete()
+            android.app.AlertDialog.Builder(this)
+                .setMessage(getString(R.string.restore_newer, cloud))
+                .setPositiveButton(android.R.string.ok, null)
+                .show()
+            return
+        }
         val what = if (info.fromSuplaOs) getString(R.string.restore_from_suplaos, info.created ?: "?")
             else getString(R.string.restore_from_supladroid, info.created ?: "?", info.account ?: "?")
         android.app.AlertDialog.Builder(this)

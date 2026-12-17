@@ -86,6 +86,7 @@
     <string name="restore_cancel">Nie przywracaj</string>
     <string name="restore_here">Przywróć z pliku</string>
     <string name="restore_here_title">Przywrócić tę kopię?</string>
+    <string name="restore_newer">Ta kopia jest z nowszej wersji SUPLA Cloud (%1$s) niż ta na telefonie. Najpierw zaktualizuj SuplaDroid, potem ją przywróć.</string>
     <string name="restore_here_warning">Zastąpi wszystko, co jest teraz na tym serwerze: konto, urządzenia, kanały i ustawienia. Przed przywróceniem zapiszę obecny stan i wrócę do niego, jeśli coś się nie uda. Serwer potem sam się uruchomi.</string>
     <string name="restore_here_go">Przywróć</string>
     <string name="restore_reading">Sprawdzam plik…</string>

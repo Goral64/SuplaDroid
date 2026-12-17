@@ -87,6 +87,7 @@
     <string name="restore_cancel">Do not restore</string>
     <string name="restore_here">Restore from a file</string>
     <string name="restore_here_title">Restore this backup?</string>
+    <string name="restore_newer">This backup is from a newer SUPLA Cloud (%1$s) than the one on this phone. Update SuplaDroid first, then restore it.</string>
     <string name="restore_here_warning">It replaces everything on this server now: the account, devices, channels and settings. The current state is saved first and comes back if something goes wrong. The server then starts by itself.</string>
     <string name="restore_here_go">Restore</string>
     <string name="restore_reading">Checking the file…</string>

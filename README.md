@@ -11,7 +11,7 @@ telefonach, dlatego szukam chętnych do testów.
 
 ## Aplikacja (APK)
 
-1. Na telefonie pobierz [SuplaDroid-0.3.6.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.3.6/SuplaDroid-0.3.6.apk).
+1. Na telefonie pobierz [SuplaDroid-0.3.7.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.3.7/SuplaDroid-0.3.7.apk).
 2. Otwórz pobrany plik. Android zapyta, czy pozwolić przeglądarce instalować aplikacje. Zezwól i wróć do
    instalacji. Jeśli pojawi się ostrzeżenie Play Protect, wybierz „Zainstaluj mimo to”. Komunikat, że
    aplikacja nie jest zgodna z telefonem, oznacza 32-bitowego Androida albo Androida starszego niż 7: na

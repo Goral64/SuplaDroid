@@ -105,7 +105,15 @@ function backup_info(string $file): ?array {
     if (!is_array($m) || ($m['format'] ?? 0) !== 1) return null;
     $ours = ($m['app'] ?? '') === 'supladroid';
     if (!$ours && !in_array('supla', $m['addons'] ?? [], true)) return null;
-    return ['suplaos' => !$ours, 'account' => $m['account'] ?? '', 'created' => substr($m['created'] ?? '', 0, 10)];
+    return ['suplaos' => !$ours, 'account' => $m['account'] ?? '', 'created' => substr($m['created'] ?? '', 0, 10),
+        'cloud' => $m['cloud'] ?? ''];
+}
+
+// The Cloud version suplad installs; a backup from a newer one cannot be restored here.
+function cloud_version(): string {
+    global $PREFIX;
+    $text = (string)@file_get_contents("$PREFIX/bin/suplad", false, null, 0, 4096);
+    return preg_match('/^CLOUD_VERSION="([^"]+)"/m', $text, $m) ? $m[1] : '';
 }
 
 function incoming_info(): ?array {
@@ -191,6 +199,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } elseif (!($info = backup_info($part))) {
             unlink($part);
             $error = t('To nie jest kopia SuplaDroid ani SuplaOS (bez hasła).', 'That is not a SuplaDroid or SuplaOS backup (without a password).');
+        } elseif ($info['cloud'] !== '' && ($here = cloud_version()) !== ''
+                && version_compare(ltrim($info['cloud'], 'v'), ltrim($here, 'v'), '>')) {
+            unlink($part);
+            $error = t("Ta kopia jest z nowszej wersji SUPLA Cloud ({$info['cloud']}) niż ta na telefonie ($here). Najpierw zaktualizuj SuplaDroid.",
+                "This backup is from a newer SUPLA Cloud ({$info['cloud']}) than the one on this phone ($here). Update SuplaDroid first.");
         } else {
             rename($part, "$INCOMING/backup.tar.gz");
             $info += ['name' => basename($up['name'])];
