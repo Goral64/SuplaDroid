@@ -95,6 +95,14 @@
     <string name="restore_kept">Could not restore the backup, nothing was changed. The reason is in the log.</string>
     <string name="restore_back">Could not restore the backup, the previous state is back. The reason is in the log.</string>
     <string name="restore_lost">Could not restore the backup nor the previous state. The reason is in the log; share it on the forum.</string>
+    <string name="incoming_title">Backup uploaded through the panel</string>
+    <string name="incoming_discard">Discard</string>
+    <string name="panel_title">Panel in a browser</string>
+    <string name="panel_text">The server state, a backup to the computer and back, the log, all from a browser on the home network. Sign in with the SUPLA Cloud account of this server. Turn it on only in a network you trust: the phone opens the port in every Wi-Fi.</string>
+    <string name="panel_on">On: %1$s</string>
+    <string name="panel_off">Off.</string>
+    <string name="panel_turn_on">Turn the panel on</string>
+    <string name="panel_turn_off">Turn the panel off</string>
     <string name="backup_make">Make a backup</string>
     <string name="backup_busy">Making the backup…</string>
     <string name="backup_saved">Backup saved: %1$s. It holds the database and passwords, keep it safe.</string>

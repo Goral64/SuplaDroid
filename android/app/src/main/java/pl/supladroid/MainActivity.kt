@@ -68,6 +68,7 @@ class MainActivity : Activity() {
     @Volatile private var chargerBusy = false
     @Volatile private var services: List<Pair<String, Boolean>> = emptyList()
     private var restoreHereNote = 0
+    @Volatile private var panelBusy = false
     private var lastServicesCheck = 0L
     @Volatile private var checkingServices = false
     private var blink = false
@@ -447,6 +448,19 @@ class MainActivity : Activity() {
         content.addView(update, Ui.lp(this, 8f).apply { bottomMargin = Ui.dp(this@MainActivity, 8f) })
         Updater.checkNow(this) { runOnUiThread { refresh?.invoke() } }
 
+        // A backup sent from the panel in the browser: restoring it needs a yes here, on the phone.
+        val incoming = Ui.plate(this)
+        incoming.addView(Ui.label(this, getString(R.string.incoming_title)))
+        val incomingText = Ui.body(this, "")
+        incoming.addView(incomingText, Ui.lp(this, 8f))
+        incoming.addView(Ui.button(this, getString(R.string.restore_here_go)) {
+            val info = Backup.read(paths.incoming)
+            if (info == null) discardIncoming() else offerRestore(paths.incoming, info, fromPanel = true)
+        }, Ui.lp(this, 14f))
+        incoming.addView(Ui.quietButton(this, getString(R.string.incoming_discard)) { discardIncoming() }, Ui.lp(this, 10f))
+        content.addView(incoming, Ui.lp(this, 8f).apply { bottomMargin = Ui.dp(this@MainActivity, 8f) })
+        var incomingSeen = -1L
+
         val plate = Ui.plate(this)
         plate.addView(Ui.label(this, getString(R.string.status_address)))
         val address = Ui.value(this, "", 34f)
@@ -493,7 +507,24 @@ class MainActivity : Activity() {
         content.addView(action, Ui.lp(this, 18f))
 
         val updateRefresh = update.tag as () -> Unit
+        var lastState: State? = null
         refresh = {
+            // A restore brings another account; read it again whenever the server changes state.
+            if (ServerService.state != lastState) {
+                lastState = ServerService.state
+                account.text = accountEmail() ?: "—"
+            }
+            val waiting = paths.incoming.lastModified()
+            if (waiting != incomingSeen) {
+                incomingSeen = waiting
+                val info = if (waiting > 0) Backup.read(paths.incoming) else null
+                incoming.visibility = if (waiting > 0 && !ServerService.restoring) View.VISIBLE else View.GONE
+                incomingText.text = when {
+                    info == null -> getString(R.string.restore_bad)
+                    info.fromSuplaOs -> getString(R.string.restore_from_suplaos, info.created ?: "?")
+                    else -> getString(R.string.restore_from_supladroid, info.created ?: "?", info.account ?: "?")
+                }
+            }
             val state = ServerService.state
             val running = state == State.RUNNING
             val ip = ServerService.address
@@ -634,6 +665,27 @@ class MainActivity : Activity() {
         val restoreText = Ui.body(this, "", Ui.MUTED)
         content.addView(restoreText, Ui.lp(this, 8f))
 
+        section(content, R.string.panel_title)
+        content.addView(Ui.body(this, getString(R.string.panel_text), Ui.MUTED), Ui.lp(this, 4f))
+        val panelText = Ui.body(this, "")
+        content.addView(panelText, Ui.lp(this, 8f))
+        val panelButton = Ui.quietButton(this, "") {
+            panelBusy = true
+            refresh?.invoke()
+            val on = !paths.panelOn
+            Thread {
+                try {
+                    Shell.suplad(paths, listOf("panel", if (on) "on" else "off"), { line ->
+                        val time = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).format(java.util.Date())
+                        paths.appLog.appendText("$time $line\n")
+                    })
+                } catch (_: Exception) {
+                }
+                runOnUiThread { panelBusy = false; refresh?.invoke() }
+            }.start()
+        }
+        content.addView(panelButton, Ui.lp(this, 12f))
+
         section(content, R.string.charger_title)
         content.addView(Ui.body(this, getString(R.string.charger_text), Ui.MUTED), Ui.lp(this, 4f))
         val chargerText = Ui.body(this, "")
@@ -704,6 +756,12 @@ class MainActivity : Activity() {
                 else -> ""
             }
             restoreText.visibility = if (restoreText.text.isEmpty()) View.GONE else View.VISIBLE
+            val panelOn = paths.panelOn
+            val ip = ServerService.address ?: ServerService.localAddress(this)
+            panelText.text = if (panelOn) getString(R.string.panel_on, "http://${ip ?: "…"}:8081") else getString(R.string.panel_off)
+            panelButton.text = getString(if (panelOn) R.string.panel_turn_off else R.string.panel_turn_on).uppercase()
+            panelButton.isEnabled = !panelBusy
+            panelButton.alpha = if (panelButton.isEnabled) 1f else 0.4f
 
             val charger = chargerName
             chargerText.text = when {
@@ -973,19 +1031,7 @@ class MainActivity : Activity() {
                             refresh?.invoke()
                             return@runOnUiThread
                         }
-                        val what = if (info.fromSuplaOs) getString(R.string.restore_from_suplaos, info.created ?: "?")
-                            else getString(R.string.restore_from_supladroid, info.created ?: "?", info.account ?: "?")
-                        android.app.AlertDialog.Builder(this)
-                            .setTitle(R.string.restore_here_title)
-                            .setMessage(what + "\n\n" + getString(R.string.restore_here_warning))
-                            .setPositiveButton(R.string.restore_here_go) { _, _ ->
-                                ServerService.restoreNote = 0
-                                startServer(null, null, file, reason = "restore")
-                                refresh?.invoke()
-                            }
-                            .setNegativeButton(R.string.restore_cancel) { _, _ -> file.delete() }
-                            .setOnCancelListener { file.delete() }
-                            .show()
+                        offerRestore(file, info, fromPanel = false)
                     }
                 }.start()
             }
@@ -1009,6 +1055,36 @@ class MainActivity : Activity() {
                 }.start()
             }
         }
+    }
+
+    /** Asks before a backup replaces this server; one picked here is dropped on no, one from the panel waits. */
+    private fun offerRestore(file: File, info: BackupInfo, fromPanel: Boolean) {
+        val what = if (info.fromSuplaOs) getString(R.string.restore_from_suplaos, info.created ?: "?")
+            else getString(R.string.restore_from_supladroid, info.created ?: "?", info.account ?: "?")
+        android.app.AlertDialog.Builder(this)
+            .setTitle(R.string.restore_here_title)
+            .setMessage(what + "\n\n" + getString(R.string.restore_here_warning))
+            .setPositiveButton(R.string.restore_here_go) { _, _ ->
+                var restore = file
+                if (fromPanel) {
+                    restore = File(filesDir, "restore.tar.gz")
+                    restore.delete()
+                    if (!file.renameTo(restore)) return@setPositiveButton
+                    discardIncoming()
+                }
+                ServerService.restoreNote = 0
+                startServer(null, null, restore, reason = "restore")
+                refresh?.invoke()
+            }
+            .setNegativeButton(R.string.restore_cancel) { _, _ -> if (!fromPanel) file.delete() }
+            .setOnCancelListener { if (!fromPanel) file.delete() }
+            .show()
+    }
+
+    private fun discardIncoming() {
+        paths.incoming.delete()
+        File(paths.incoming.parentFile, "info.json").delete()
+        refresh?.invoke()
     }
 
     private fun stopServer() {

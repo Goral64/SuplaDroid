@@ -11,7 +11,7 @@ so I am looking for testers.
 
 ## The app (APK)
 
-1. On the phone, download [SuplaDroid-0.3.4.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.3.4/SuplaDroid-0.3.4.apk).
+1. On the phone, download [SuplaDroid-0.3.5.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.3.5/SuplaDroid-0.3.5.apk).
 2. Open the downloaded file. Android asks whether the browser may install apps. Allow it and go back to
    the installation. If Play Protect warns you, choose "Install anyway". A message that the app is not
    compatible with the phone means a 32-bit Android or an Android older than 7: SuplaDroid will not run
@@ -45,6 +45,14 @@ passwords.
 
 On a running server, "Restore from a file" in the "More" menu loads a backup. It replaces everything on
 the server. Before that the app saves the current state by itself and goes back to it if the restore fails.
+
+The server can also be managed from a browser on the computer. Turn on "Panel in a browser" in the "More"
+menu and open the address shown, e.g. `http://192.168.1.50:8081`. Sign in with the same account as for the
+Cloud. The panel shows the services and the battery, downloads a backup to the computer, uploads a backup
+from the computer to the phone (you then restore it in the app, with the button in the box on the status
+screen), shows the log and restarts the services. The panel is off by default. Turn it on only on the home
+network, because the phone opens the port in every Wi-Fi it joins. After 5 wrong passwords the panel blocks
+the address for a quarter of an hour.
 
 The same way you can bring over the SUPLA Cloud from a [SuplaOS](https://github.com/Goral64/SuplaOS) full
 backup made without a password. This is also a way to move an account from the public SUPLA Cloud:
@@ -154,6 +162,7 @@ suplad logs stats  # hourly measurements (CPU, memory, services, battery)
 suplad backup      # database and settings to one file
 suplad restore F   # set up from a backup (SuplaDroid, or SuplaOS without a password)
 suplad charger N   # charger in the socket with channel ID N (suplad charger list, off to stop)
+suplad panel on    # the panel in a browser on port 8081 (off to turn it off)
 suplad boot        # start after phone restart (needs the Termux:Boot app)
 suplad uninstall   # delete database and settings
 ```

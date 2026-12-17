@@ -26,6 +26,7 @@ for p in mariadb libpqxx supla-core supladroid; do
 done
 mkdir -p "$TP/packages/supladroid/files"
 cp "$ROOT/bin/suplad" "$ROOT/etc/supladroid.cnf" "$TP/packages/supladroid/files/"
+cp -r "$ROOT/panel" "$TP/packages/supladroid/files/"
 sed -i "s|^TERMUX_PKG_VERSION=.*|TERMUX_PKG_VERSION=\"$VERSION\"|" "$TP/packages/supladroid/build.sh"
 
 cd "$TP"

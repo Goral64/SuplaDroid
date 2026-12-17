@@ -11,7 +11,7 @@ telefonach, dlatego szukam chętnych do testów.
 
 ## Aplikacja (APK)
 
-1. Na telefonie pobierz [SuplaDroid-0.3.4.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.3.4/SuplaDroid-0.3.4.apk).
+1. Na telefonie pobierz [SuplaDroid-0.3.5.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.3.5/SuplaDroid-0.3.5.apk).
 2. Otwórz pobrany plik. Android zapyta, czy pozwolić przeglądarce instalować aplikacje. Zezwól i wróć do
    instalacji. Jeśli pojawi się ostrzeżenie Play Protect, wybierz „Zainstaluj mimo to”. Komunikat, że
    aplikacja nie jest zgodna z telefonem, oznacza 32-bitowego Androida albo Androida starszego niż 7: na
@@ -46,6 +46,13 @@ bo są w niej hasła.
 Na działającym serwerze kopię przywracasz przyciskiem „Przywróć z pliku” w menu „Więcej”. Zastępuje ona
 wszystko, co jest na serwerze. Przed przywróceniem aplikacja sama zapisuje obecny stan i wraca do niego,
 jeśli przywracanie się nie uda.
+
+Serwerem można też zarządzać z przeglądarki na komputerze. W menu „Więcej” włączasz „Panel w przeglądarce”
+i otwierasz podany adres, np. `http://192.168.1.50:8081`. Logujesz się tym samym kontem co do Clouda.
+W panelu widać stan usług i baterię, można pobrać kopię zapasową na komputer, wgrać kopię z komputera
+na telefon (przywracasz ją potem w aplikacji, przyciskiem w ramce na ekranie stanu), przejrzeć dziennik
+i uruchomić usługi ponownie. Panel jest domyślnie wyłączony. Włączaj go tylko w domowej sieci, bo telefon
+otwiera port w każdym Wi-Fi, do którego się podłączy. Po 5 złych hasłach panel blokuje adres na kwadrans.
 
 Tak samo przywrócisz SUPLA Cloud z pełnej kopii [SuplaOS](https://github.com/Goral64/SuplaOS), jeśli
 była zrobiona bez hasła. Tędy da się też przenieść konto z publicznego SUPLA Cloud: SuplaOS przejmuje
@@ -154,6 +161,7 @@ suplad logs stats  # pomiary zapisywane co godzinę (procesor, pamięć, usługi
 suplad backup      # kopia bazy i ustawień do jednego pliku
 suplad restore P   # przywróć z kopii (SuplaDroid albo SuplaOS bez hasła)
 suplad charger N   # ładowarka w gniazdku o ID kanału N (suplad charger list - lista, off - wyłącz)
+suplad panel on    # panel w przeglądarce na porcie 8081 (off - wyłącz)
 suplad boot        # uruchamiaj po restarcie telefonu (potrzebna aplikacja Termux:Boot)
 suplad uninstall   # usuń bazę i ustawienia
 ```

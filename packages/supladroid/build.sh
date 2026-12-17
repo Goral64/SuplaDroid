@@ -13,4 +13,5 @@ termux_step_make_install() {
 	sed -i -e "s|@SDR_VERSION@|$TERMUX_PKG_VERSION|" \
 		-e "s|/data/data/com.termux/files/usr|$TERMUX_PREFIX|g" "$TERMUX_PREFIX/bin/suplad"
 	install -Dm644 "$TERMUX_PKG_BUILDER_DIR/files/supladroid.cnf" "$TERMUX_PREFIX/etc/my.cnf.d/supladroid.cnf"
+	install -Dm644 "$TERMUX_PKG_BUILDER_DIR/files/panel/index.php" "$TERMUX_PREFIX/share/supladroid/panel/index.php"
 }

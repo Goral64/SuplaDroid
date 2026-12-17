@@ -94,6 +94,14 @@
     <string name="restore_kept">Nie udało się przywrócić kopii, nic nie zostało zmienione. Przyczyna jest w dzienniku.</string>
     <string name="restore_back">Nie udało się przywrócić kopii, wrócił poprzedni stan. Przyczyna jest w dzienniku.</string>
     <string name="restore_lost">Nie udało się przywrócić ani kopii, ani poprzedniego stanu. Przyczyna jest w dzienniku; udostępnij go na forum.</string>
+    <string name="incoming_title">Kopia wgrana przez panel</string>
+    <string name="incoming_discard">Odrzuć</string>
+    <string name="panel_title">Panel w przeglądarce</string>
+    <string name="panel_text">Stan serwera, kopia zapasowa na komputer i z powrotem, dziennik, wszystko z przeglądarki w domowej sieci. Logujesz się kontem SUPLA Cloud z tego serwera. Włącz go tylko w zaufanej sieci: telefon otwiera port w każdym Wi-Fi.</string>
+    <string name="panel_on">Włączony: %1$s</string>
+    <string name="panel_off">Wyłączony.</string>
+    <string name="panel_turn_on">Włącz panel</string>
+    <string name="panel_turn_off">Wyłącz panel</string>
     <string name="backup_make">Zrób kopię zapasową</string>
     <string name="backup_busy">Robię kopię…</string>
     <string name="backup_saved">Kopia zapisana: %1$s. Są w niej baza i hasła, trzymaj ją w bezpiecznym miejscu.</string>

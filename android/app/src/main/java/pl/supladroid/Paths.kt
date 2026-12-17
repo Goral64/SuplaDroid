@@ -21,6 +21,10 @@ class Paths(context: Context) {
     val stoppedByUser = File(files, "stopped")
     /** Phone readings for the phone device that suplad runs (supla-device-linux). */
     val phoneJson = File(prefix, "var/lib/supladroid/run/phone.json")
+    /** Present while the panel in the browser is on (suplad panel on | off). */
+    val panelOn get() = File(prefix, "var/lib/supladroid/conf/panel").exists()
+    /** A backup uploaded through the panel, waiting to be restored here. */
+    val incoming = File(prefix, "var/lib/supladroid/incoming/backup.tar.gz")
 
     /** Environment for the programs, like the one Termux gives its shell. */
     fun environment(): Map<String, String> {

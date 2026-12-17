@@ -39,6 +39,7 @@ for p in mariadb libpqxx supla-core supla-device-linux supladroid; do
 done
 mkdir -p "$TP/packages/supladroid/files"
 cp "$ROOT/bin/suplad" "$ROOT/etc/supladroid.cnf" "$TP/packages/supladroid/files/"
+cp -r "$ROOT/panel" "$TP/packages/supladroid/files/"
 sed -i "s|^TERMUX_PKG_VERSION=.*|TERMUX_PKG_VERSION=\"$(cat "$ROOT/VERSION")\"|" "$TP/packages/supladroid/build.sh"
 # The Cloud uses gd only for small images. Without AVIF, HEIF and TIFF the app is
 # spared a dozen codec libraries (libheif alone pulls in x265, aom, dav1d...).

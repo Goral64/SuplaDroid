@@ -26,7 +26,10 @@ def main():
     new = {
         "bin/suplad": suplad(version).encode(),
         "etc/my.cnf.d/supladroid.cnf": (ROOT / "etc/supladroid.cnf").read_bytes(),
+        "share/supladroid/panel/index.php": (ROOT / "panel/index.php").read_bytes(),
     }
+    # Files that came after the bootstrap was built are added; anything else missing is a mistake.
+    added = ("share/supladroid/panel/",)
     tmp = path.with_suffix(".tmp")
     with zipfile.ZipFile(path) as src, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as dst:
         for info in src.infolist():
@@ -36,6 +39,10 @@ def main():
             else:
                 data = src.read(info)
             dst.writestr(info, data)
+        for name in [n for n in new if n.startswith(added)]:
+            info = zipfile.ZipInfo(name, time.localtime()[:6])
+            info.external_attr = 0o644 << 16
+            dst.writestr(info, new.pop(name), zipfile.ZIP_DEFLATED)
     if new:
         tmp.unlink()
         sys.exit(f"not in the bootstrap: {', '.join(new)}")

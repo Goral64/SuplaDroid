@@ -18,6 +18,8 @@ RUN="$SDR/run"
 CLOUD="$SDR/cloud"
 SOCKET="$PREFIX/var/run/supla/supla-server-ctrl.sock"
 HTTP_PORT="${SUPLADROID_HTTP_PORT:-8080}"
+PANEL_PORT=8081
+PANEL="$PREFIX/share/supladroid/panel"
 
 msg() { echo "suplad: $*"; }
 die() { echo "suplad: error: $*" >&2; exit 1; }
@@ -316,7 +318,37 @@ php_admin_value[opcache.validate_timestamps] = 0
 php_admin_value[upload_max_filesize] = 5M
 php_admin_value[post_max_size] = 8M
 php_admin_value[error_reporting] = E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED
+
+; The panel (port $PANEL_PORT): its own small pool, room for backups, and what it needs to run suplad.
+[panel]
+listen = 127.0.0.1:9001
+pm = ondemand
+pm.max_children = 2
+pm.process_idle_timeout = 60s
+catch_workers_output = yes
+php_admin_value[date.timezone] = UTC
+php_admin_value[memory_limit] = 128M
+php_admin_value[upload_max_filesize] = 512M
+php_admin_value[post_max_size] = 512M
+php_admin_value[max_execution_time] = 600
+php_admin_value[upload_tmp_dir] = $SDR/tmp
+php_admin_value[error_reporting] = E_ALL & ~E_DEPRECATED & ~E_USER_DEPRECATED
+$(panel_env)
 EOF
+	local panel=""
+	[ -f "$CONF/panel" ] && [ -f "$PANEL/index.php" ] && panel="
+  server {
+    listen $PANEL_PORT;
+    client_max_body_size 512m;
+    location = / {
+      fastcgi_pass 127.0.0.1:9001;
+      include $PREFIX/etc/nginx/fastcgi_params;
+      fastcgi_param SCRIPT_FILENAME $PANEL/index.php;
+      fastcgi_read_timeout 600;
+      fastcgi_request_buffering off;
+    }
+    location / { return 404; }
+  }"
 	cat > "$CONF/nginx.conf" <<EOF
 worker_processes 1;
 pid $RUN/nginx.pid;
@@ -348,9 +380,41 @@ http {
       internal;
     }
     location ~ \.php\$ { return 404; }
-  }
+  }$panel
 }
 EOF
+}
+
+# php-fpm gives its workers an empty environment; the panel runs suplad and needs these.
+panel_env() {
+	local v
+	for v in PATH PREFIX HOME TMPDIR LANG LD_PRELOAD SUPLADROID_APP; do
+		[ -n "${!v:-}" ] && echo "env[$v] = ${!v}"
+	done
+	return 0
+}
+
+# The panel in a browser: off by default, the phone's ports are open in every Wi-Fi it joins.
+cmd_panel() {
+	case "${1:-}" in
+		on) touch "$CONF/panel" ;;
+		off) rm -f "$CONF/panel" ;;
+		"") ;;
+		*) die "usage: suplad panel [on | off]" ;;
+	esac
+	if [ -n "${1:-}" ]; then
+		write_web_conf
+		# php-fpm started before the panel pool existed (an older suplad) learns it on a reload.
+		[ -f "$RUN/php-fpm.pid" ] && kill -USR2 "$(cat "$RUN/php-fpm.pid")" 2>/dev/null
+		if [ -f "$RUN/nginx.pid" ] && kill -0 "$(cat "$RUN/nginx.pid")" 2>/dev/null; then
+			nginx -p "$SDR" -c "$CONF/nginx.conf" -e "$LOG/nginx-error.log" -s reload || msg "warning: nginx did not reload"
+		fi
+	fi
+	if [ -f "$CONF/panel" ]; then
+		echo "panel on: http://$(cat "$CONF/ip" 2>/dev/null || local_ip):$PANEL_PORT"
+	else
+		echo "panel off"
+	fi
 }
 
 # Refresh the address the Cloud and the server announce when the phone got a new IP.
@@ -870,6 +934,7 @@ Usage: suplad <command>
   charger [list | <channel id> [off at %] [on at %] | off]
                   turn the phone's charger in a SUPLA socket off when the battery
                   is full (default 80%) and on when it runs low (default 40%)
+  panel [on|off]  the server panel in a browser (port 8081), sign in with the Cloud account
   boot            start automatically after phone restart (Termux:Boot)
   uninstall       delete database and settings
 EOF
@@ -884,6 +949,7 @@ case "${1:-}" in
 	info) cmd_info ;;
 	logs) shift; cmd_logs "$@" ;;
 	boot) cmd_boot ;;
+	panel) shift; cmd_panel "$@" ;;
 	charger) shift; load_secrets; cmd_charger "$@" ;;
 	backup) shift; cmd_backup "$@" ;;
 	restore) shift; cmd_restore "$@" ;;
