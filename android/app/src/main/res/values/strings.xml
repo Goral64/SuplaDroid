@@ -139,7 +139,7 @@
     <string name="status_open">Open</string>
     <string name="phone_x86">Android %1$s on an x86 processor (a PC, Windows or an emulator). SuplaDroid runs only on phones and tablets with an ARM processor; on a PC use SuplaOS or supla-docker.</string>
     <string name="charger_title">Charger in a SUPLA socket</string>
-    <string name="charger_text">This phone\'s charger in a SUPLA socket connected to this server: SuplaDroid turns it off at 80% battery and on at 40%. The socket is only ever turned off for an hour, so if the server stops, it turns the charger back on by itself. In the socket, set the state after power-up to on.</string>
+    <string name="charger_text">This phone\'s charger in a SUPLA socket connected to this server: SuplaDroid turns it off at 80% battery and on at 40%. The socket is only ever turned off for an hour, so if the server dies, it turns the charger back on by itself within the hour. Stopping the server turns it on at once. In the socket, set the state after power-up to on.</string>
     <string name="charger_none">Not used.</string>
     <string name="charger_on">Socket: %1$s. Off at 80%%, on at 40%%.</string>
     <string name="charger_pick">Choose socket</string>

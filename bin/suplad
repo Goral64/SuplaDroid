@@ -253,6 +253,21 @@ charger_step() {
 	fi
 }
 
+# A deliberate stop gives the charger back at once, rather than when the socket's hour runs out.
+charger_release() {
+	[ -f "$CONF/charger" ] && [ -f "$RUN/charger-armed" ] || return 0
+	local CHANNEL='' ids state
+	. "$CONF/charger"
+	ids=$(mariadb -u root -N -B supla -e "SELECT CONCAT(d.user_id, ',', d.id, ',', c.id)
+		FROM supla_dev_channel c JOIN supla_iodevice d ON d.id = c.iodevice_id WHERE c.id = $CHANNEL" 2>/dev/null)
+	[ -n "$ids" ] || return 0
+	state=$(server_ctl "ACTION-TURN-ON:$ids")
+	case "$state" in
+		OK:*) rm -f "$RUN/charger-armed"; msg "charger on" ;;
+		*) msg "warning: charger socket did not answer, it turns the charger on within an hour" ;;
+	esac
+}
+
 cmd_charger() {
 	case "${1:-}" in
 		'') if [ -f "$CONF/charger" ]; then cat "$CONF/charger"; else echo "off"; fi
@@ -943,7 +958,7 @@ EOF
 case "${1:-}" in
 	setup) shift; cmd_setup "$@" ;;
 	start) cmd_start ;;
-	stop) cmd_stop ;;
+	stop) (charger_release) || true; cmd_stop ;;
 	restart) cmd_stop; cmd_start ;;
 	status) cmd_status ;;
 	info) cmd_info ;;

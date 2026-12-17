@@ -3,7 +3,7 @@ TERMUX_PKG_DESCRIPTION="SUPLA server and scheduler (supla-server, supla-schedule
 TERMUX_PKG_LICENSE="GPL-2.0-or-later"
 TERMUX_PKG_MAINTAINER="Goral64"
 TERMUX_PKG_VERSION="26.11.01"
-TERMUX_PKG_REVISION=2
+TERMUX_PKG_REVISION=3
 TERMUX_PKG_SRCURL=git+https://github.com/SUPLA/supla-core
 TERMUX_PKG_GIT_BRANCH="v${TERMUX_PKG_VERSION}"
 TERMUX_PKG_DEPENDS="cjson, libc++, libcurl, libpqxx, mariadb, openssl"
@@ -20,6 +20,10 @@ termux_step_configure() {
 			-e "s|-I/usr/include/|-I$TERMUX_PREFIX/include/|g" \
 			-e 's|-L/usr/include/mysql ||' \
 			-e 's| -lrt | |'
+	# Reactions check their active hours in the user's time zone; Android has no
+	# /usr/share/zoneinfo, so the time zones come with this package.
+	sed -i "s|\"/usr/share/zoneinfo\"|\"$TERMUX_PREFIX/share/zoneinfo\"|" supla-server/src/date/tz.cpp
+	grep -q "$TERMUX_PREFIX/share/zoneinfo" supla-server/src/date/tz.cpp
 }
 
 termux_step_make() {
@@ -41,4 +45,9 @@ termux_step_make() {
 termux_step_make_install() {
 	install -Dm755 supla-server/Release/supla-server "$TERMUX_PREFIX/bin/supla-server"
 	install -Dm755 supla-scheduler/Release/supla-scheduler "$TERMUX_PREFIX/bin/supla-scheduler"
+	# From the builder image (Ubuntu tzdata), links resolved so the package holds plain files.
+	rm -rf "$TERMUX_PREFIX/share/zoneinfo"
+	mkdir -p "$TERMUX_PREFIX/share/zoneinfo"
+	cp -rL /usr/share/zoneinfo/. "$TERMUX_PREFIX/share/zoneinfo/"
+	test -f "$TERMUX_PREFIX/share/zoneinfo/Europe/Warsaw"
 }

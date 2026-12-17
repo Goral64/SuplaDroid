@@ -11,7 +11,7 @@ so I am looking for testers.
 
 ## The app (APK)
 
-1. On the phone, download [SuplaDroid-0.3.5.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.3.5/SuplaDroid-0.3.5.apk).
+1. On the phone, download [SuplaDroid-0.3.6.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.3.6/SuplaDroid-0.3.6.apk).
 2. Open the downloaded file. Android asks whether the browser may install apps. Allow it and go back to
    the installation. If Play Protect warns you, choose "Install anyway". A message that the app is not
    compatible with the phone means a 32-bit Android or an Android older than 7: SuplaDroid will not run
@@ -32,8 +32,9 @@ charging, battery temperature and free space.
 The phone runs on the charger day and night, and a battery kept at 100% all the time wears out and swells
 sooner. If the charger is in a SUPLA socket connected to this server, choose it in "More" → "Charger in a
 SUPLA socket". SuplaDroid turns the socket off at 80% battery and on at 40%. It only ever turns it off for
-an hour, renewed until the battery runs down, and the socket counts that time itself. If the phone or the
-server stops, the socket turns the charger back on after that hour, even after a power cut in between. In
+an hour, renewed every 20 minutes until the battery runs down, and the socket counts that time itself. When
+you stop the server, the charger comes back on at once. If the phone or the server dies, the socket turns
+the charger back on within the hour, even after a power cut in between. In
 the socket's settings, set the state after power-up to on. Tested on a Zamel SGW-01; sockets with
 GUI-Generic and SuplaDeviceGUI should work the same way.
 

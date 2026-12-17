@@ -67,6 +67,10 @@ def main():
             continue
         path = os.path.join(debs_dir, name)
         c = control(path)
+        # Old builds stay next to new ones; take the newest build of each package.
+        old = debs.get(c["Package"])
+        if old and os.path.getmtime(old[0]) >= os.path.getmtime(path):
+            continue
         debs[c["Package"]] = (path, c)
         for p in deps(c.get("Provides", "")):
             provides.setdefault(p, c["Package"])

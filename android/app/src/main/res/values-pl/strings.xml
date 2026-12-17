@@ -138,7 +138,7 @@
     <string name="status_open">Otwórz</string>
     <string name="phone_x86">Android %1$s na procesorze x86 (komputer, Windows albo emulator). SuplaDroid działa tylko na telefonach i tabletach z procesorem ARM; na komputerze lepszy będzie SuplaOS albo supla-docker.</string>
     <string name="charger_title">Ładowarka w gniazdku SUPLA</string>
-    <string name="charger_text">Ładowarka tego telefonu w gniazdku SUPLA połączonym z tym serwerem: SuplaDroid wyłącza ją przy 80% baterii i włącza przy 40%. Gniazdko wyłącza się zawsze tylko na godzinę, więc gdy serwer stanie, samo włączy ładowarkę. W gniazdku ustaw stan po włączeniu zasilania na włączony.</string>
+    <string name="charger_text">Ładowarka tego telefonu w gniazdku SUPLA połączonym z tym serwerem: SuplaDroid wyłącza ją przy 80% baterii i włącza przy 40%. Gniazdko wyłącza się zawsze tylko na godzinę, więc gdy serwer padnie, najpóźniej po godzinie samo włączy ładowarkę. Zatrzymanie serwera włącza ją od razu. W gniazdku ustaw stan po włączeniu zasilania na włączony.</string>
     <string name="charger_none">Nie używane.</string>
     <string name="charger_on">Gniazdko: %1$s. Wyłącza przy 80%%, włącza przy 40%%.</string>
     <string name="charger_pick">Wybierz gniazdko</string>

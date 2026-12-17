@@ -11,7 +11,7 @@ telefonach, dlatego szukam chętnych do testów.
 
 ## Aplikacja (APK)
 
-1. Na telefonie pobierz [SuplaDroid-0.3.5.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.3.5/SuplaDroid-0.3.5.apk).
+1. Na telefonie pobierz [SuplaDroid-0.3.6.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.3.6/SuplaDroid-0.3.6.apk).
 2. Otwórz pobrany plik. Android zapyta, czy pozwolić przeglądarce instalować aplikacje. Zezwól i wróć do
    instalacji. Jeśli pojawi się ostrzeżenie Play Protect, wybierz „Zainstaluj mimo to”. Komunikat, że
    aplikacja nie jest zgodna z telefonem, oznacza 32-bitowego Androida albo Androida starszego niż 7: na
@@ -32,9 +32,9 @@ temperatura baterii i wolne miejsce.
 Telefon pracuje całą dobę na ładowarce, a bateria trzymana ciągle na 100% szybciej się zużywa i puchnie.
 Jeśli ładowarka jest w gniazdku SUPLA połączonym z tym serwerem, wybierz je w menu „Więcej” → „Ładowarka
 w gniazdku SUPLA”. SuplaDroid wyłącza gniazdko przy 80% baterii i włącza przy 40%. Wyłącza je zawsze
-tylko na godzinę i przedłuża to, dopóki bateria nie spadnie, a gniazdko odlicza ten czas samo. Gdy telefon
-albo serwer przestanie działać, gniazdko po godzinie samo włączy ładowarkę, nawet po zaniku prądu w
-międzyczasie. W ustawieniach gniazdka ustaw stan po włączeniu zasilania na włączony. Sprawdzone na Zamel
+tylko na godzinę i co 20 minut przedłuża to, dopóki bateria nie spadnie, a gniazdko odlicza ten czas samo.
+Gdy zatrzymasz serwer, ładowarka włącza się od razu. Gdy telefon albo serwer padnie, gniazdko samo włączy
+ładowarkę najpóźniej po godzinie, nawet po zaniku prądu w międzyczasie. W ustawieniach gniazdka ustaw stan po włączeniu zasilania na włączony. Sprawdzone na Zamel
 SGW-01; gniazdka z GUI-Generic i SuplaDeviceGUI powinny działać tak samo.
 
 W menu „Więcej” jest przycisk „Zrób kopię zapasową”: baza, hasła i ustawienia w jednym pliku,
