@@ -16,6 +16,7 @@ import android.net.Network
 import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Build
+import android.provider.Settings
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.StatFs
@@ -412,6 +413,9 @@ class ServerService : Service() {
         // suplad takes the address from here: newer Androids hide the network from programs.
         try {
             File(paths.phoneJson.parentFile, "address").writeText((ip ?: "") + "\n")
+            // The name from Settings → About phone, for the panel: programs only see the model.
+            val name = Settings.Global.getString(contentResolver, "device_name") ?: "${Build.MANUFACTURER} ${Build.MODEL}"
+            File(paths.phoneJson.parentFile, "name").writeText(name + "\n")
         } catch (_: Exception) {
         }
         address = ip

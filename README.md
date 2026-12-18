@@ -50,7 +50,7 @@ jeśli przywracanie się nie uda.
 
 Serwerem można też zarządzać z przeglądarki na komputerze. W menu „Więcej” włączasz „Panel w przeglądarce”
 i otwierasz podany adres, np. `http://192.168.1.50:8081`. Logujesz się tym samym kontem co do Clouda.
-W panelu widać stan usług, baterię i wolne miejsce, można pobrać kopię zapasową na komputer, wgrać kopię z komputera
+W panelu widać nazwę telefonu, stan usług, baterię, wolne miejsce oraz ile pamięci i procesora zajmuje SuplaDroid, można pobrać kopię zapasową na komputer, wgrać kopię z komputera
 na telefon (przywracasz ją potem w aplikacji, przyciskiem w ramce na ekranie stanu), przejrzeć dziennik
 i uruchomić usługi ponownie. Panel jest domyślnie wyłączony. Włączaj go tylko w domowej sieci, bo telefon
 otwiera port w każdym Wi-Fi, do którego się podłączy. Po 5 złych hasłach panel blokuje adres na kwadrans.

@@ -50,7 +50,7 @@ the server. Before that the app saves the current state by itself and goes back 
 
 The server can also be managed from a browser on the computer. Turn on "Panel in a browser" in the "More"
 menu and open the address shown, e.g. `http://192.168.1.50:8081`. Sign in with the same account as for the
-Cloud. The panel shows the services, the battery and the free space, downloads a backup to the computer, uploads a backup
+Cloud. The panel shows the phone's name, the services, the battery, the free space and how much memory and CPU SuplaDroid takes, downloads a backup to the computer, uploads a backup
 from the computer to the phone (you then restore it in the app, with the button in the box on the status
 screen), shows the log and restarts the services. The panel is off by default. Turn it on only on the home
 network, because the phone opens the port in every Wi-Fi it joins. After 5 wrong passwords the panel blocks

@@ -23,6 +23,7 @@ class Paths(context: Context) {
     val phoneJson = File(prefix, "var/lib/supladroid/run/phone.json")
     /** Written by suplad when the phone did not take up charging with the charger socket on. */
     val chargerStuck = File(prefix, "var/lib/supladroid/run/charger-stuck")
+    val usage = File(prefix, "var/lib/supladroid/run/usage")
     /** Present while the panel in the browser is on (suplad panel on | off). */
     val panelOn get() = File(prefix, "var/lib/supladroid/conf/panel").exists()
     /** A backup uploaded through the panel, waiting to be restored here. */

@@ -63,6 +63,10 @@
     <string name="status_space">Miejsce</string>
     <string name="space_value">%1$s wolne · dane serwera %2$s</string>
     <string name="space_low_title">Mało miejsca w telefonie</string>
+    <string name="status_memory">Pamięć</string>
+    <string name="memory_value">SuplaDroid %1$s · wolne %2$s z %3$s</string>
+    <string name="status_cpu">Procesor</string>
+    <string name="cpu_value">SuplaDroid %1$s%%</string>
     <string name="space_low">Kończy się miejsce w telefonie. Gdy zabraknie go zupełnie, baza danych przestanie zapisywać i serwer może stanąć. Zwolnij trochę miejsca: usuń niepotrzebne zdjęcia, filmy albo aplikacje.</string>
     <string name="channel_alerts">Ostrzeżenia</string>
     <string name="status_battery">Bateria</string>

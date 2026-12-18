@@ -64,6 +64,10 @@
     <string name="status_space">Storage</string>
     <string name="space_value">%1$s free · server data %2$s</string>
     <string name="space_low_title">The phone is low on space</string>
+    <string name="status_memory">Memory</string>
+    <string name="memory_value">SuplaDroid %1$s · %2$s free of %3$s</string>
+    <string name="status_cpu">CPU</string>
+    <string name="cpu_value">SuplaDroid %1$s%%</string>
     <string name="space_low">The phone is running out of space. When it is full, the database stops saving and the server may stop. Free some space: delete photos, videos or apps you do not need.</string>
     <string name="channel_alerts">Warnings</string>
     <string name="status_battery">Battery</string>

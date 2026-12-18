@@ -513,6 +513,20 @@ class MainActivity : Activity() {
         val spaceNote = Ui.body(this, getString(R.string.space_low), Ui.BAD)
         content.addView(spaceNote, Ui.lp(this, 4f))
 
+        val memoryRow = Ui.row(this)
+        memoryRow.addView(Ui.label(this, getString(R.string.status_memory)), LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = Ui.dp(this@MainActivity, 16f) })
+        val memory = Ui.value(this, "—")
+        memoryRow.addView(memory)
+        content.addView(memoryRow, Ui.lp(this, 8f))
+
+        val cpuRow = Ui.row(this)
+        cpuRow.addView(Ui.label(this, getString(R.string.status_cpu)), LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = Ui.dp(this@MainActivity, 16f) })
+        val cpu = Ui.value(this, "—")
+        cpuRow.addView(cpu)
+        content.addView(cpuRow, Ui.lp(this, 8f))
+
         content.addView(Ui.spacer(this, 0f), LinearLayout.LayoutParams(1, 0, 1f))
         val action = Ui.button(this, "") {}
         content.addView(action, Ui.lp(this, 18f))
@@ -560,6 +574,9 @@ class MainActivity : Activity() {
             space.text = room.text(this)
             space.setTextColor(if (room.low) Ui.BAD else Ui.INK)
             spaceNote.visibility = if (room.low) View.VISIBLE else View.GONE
+            val used = usage()
+            memory.text = used?.first ?: "—"
+            cpu.text = used?.second ?: "—"
 
             checkServices(state)
             blink = !blink
@@ -976,6 +993,17 @@ class MainActivity : Activity() {
     }
 
     /** Straight from the system, so it is right also while the server is stopped (it writes phone.json only when running). */
+    /** Memory and CPU of SuplaDroid, as the supervisor wrote them about a minute ago; null when it is not running. */
+    private fun usage(): Pair<String, String>? {
+        if (System.currentTimeMillis() - paths.usage.lastModified() > 5 * 60_000L) return null
+        val v = runCatching { paths.usage.readText().trim().split(" ").map { it.toLong() } }.getOrNull()
+        if (v == null || v.size < 4) return null
+        // Non-breaking, so a narrow screen never splits "1,1 GB".
+        fun size(kb: Long) = Formatter.formatShortFileSize(this, kb * 1024).replace(' ', '\u00A0')
+        return getString(R.string.memory_value, size(v[1]), size(v[2]), size(v[3])) to
+            getString(R.string.cpu_value, String.format("%.1f", v[0] / 10.0))
+    }
+
     private fun batteryText(): String? {
         val battery = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return null
         val level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)

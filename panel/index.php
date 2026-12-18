@@ -85,8 +85,14 @@ function state(): array {
         if (preg_match('/^SuplaDroid (\S+) \(Cloud (\S+)\)/', $line, $m)) [$s['version'], $s['cloud']] = [$m[1], $m[2]];
         elseif (preg_match('/^\s+(\S+)\s+(running|STOPPED)$/', $line, $m)) $s['services'][$m[1]] = $m[2] === 'running';
         elseif (preg_match('/^\s+Account:\s+(\S+)/', $line, $m)) $s['account'] = $m[1];
+        elseif (preg_match('/^\s+Phone:\s+(.+)$/', $line, $m)) $s['phone'] = trim($m[1]);
         elseif (preg_match('/^\s+Storage:\s+(\d+) MB free, database (\d+) MB/', $line, $m)) $s['space'] = ['free' => (int)$m[1], 'db' => (int)$m[2], 'low' => false];
         elseif (preg_match('/^\s+Warning:.*low on space/', $line) && isset($s['space'])) $s['space']['low'] = true;
+        elseif (preg_match('/^\s+Memory:\s+SuplaDroid (\d+) MB, phone (\d+) MB free of (\d+) MB/', $line, $m))
+            $s['memory'] = 'SuplaDroid ' . size_text($m[1] * 1048576) . ' · ' . t('wolne ', '') . size_text($m[2] * 1048576)
+                . t(' z ', ' free of ') . size_text($m[3] * 1048576);
+        elseif (preg_match('/^\s+CPU:\s+SuplaDroid ([\d.]+)%/', $line, $m))
+            $s['cpu'] = 'SuplaDroid ' . number_format((float)$m[1], 1, t(',', '.')) . '%';
     }
     // In Termux every suplad backup stays in the home folder (or Downloads) until someone deletes it.
     if (!$IN_APP) {
@@ -281,7 +287,7 @@ $s = $signed ? state() : null;
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SuplaDroid</title>
+<title>SuplaDroid<?= !empty($s['phone']) ? ' · ' . h($s['phone']) : '' ?></title>
 <style>
   body { margin: 0; background: #EFEBE3; color: #22211F; font: 16px/1.5 system-ui, sans-serif; }
   main { max-width: 640px; margin: 0 auto; padding: 24px; }
@@ -315,7 +321,7 @@ $s = $signed ? state() : null;
 <body>
 <main>
 <header>
-  <span class="label">SuplaDroid<?= $s ? ' ' . h($s['version']) : '' ?></span>
+  <span class="label">SuplaDroid<?= $s ? ' ' . h($s['version']) : '' ?><?= !empty($s['phone']) ? ' · ' . h($s['phone']) : '' ?></span>
   <?php if ($signed): ?>
   <form method="post"><input type="hidden" name="csrf" value="<?= $csrf ?>"><button class="link label" name="action" value="logout"><?= t('Wyloguj', 'Sign out') ?></button></form>
   <?php endif ?>
@@ -366,6 +372,8 @@ $s = $signed ? state() : null;
 <?php if ($s['space']['low']): ?><p class="bad"><?= t('Kończy się miejsce w telefonie. Gdy zabraknie go zupełnie, baza danych przestanie zapisywać i serwer może stanąć. Zwolnij trochę miejsca.',
     'The phone is running out of space. When it is full, the database stops saving and the server may stop. Free some space.') ?></p><?php endif ?>
 <?php endif ?>
+<p><span class="label"><?= t('Pamięć', 'Memory') ?></span> <span class="mono" id="memory"><?= h($s['memory'] ?? '—') ?></span></p>
+<p><span class="label"><?= t('Procesor', 'CPU') ?></span> <span class="mono" id="cpu"><?= h($s['cpu'] ?? '—') ?></span></p>
 <?php if (!empty($s['backups']['count'])): ?>
 <p class="muted"><?= t("Kopie zapasowe w Termuksie: {$s['backups']['count']}, razem " . size_text($s['backups']['bytes']) . '. Stare możesz usunąć.',
     "Backups in Termux: {$s['backups']['count']}, " . size_text($s['backups']['bytes']) . ' in all. Old ones can go.') ?></p>
@@ -407,7 +415,7 @@ $s = $signed ? state() : null;
 <script>
 const log = document.getElementById('log');
 log.scrollTop = log.scrollHeight;
-// The lamps and the battery follow the server without reloading the page (the log stays as it was).
+// The lamps, the battery, memory and CPU follow the server without reloading the page (the log stays as it was).
 setInterval(async () => {
   try {
     const s = await (await fetch('/?state=1')).json();
@@ -416,6 +424,8 @@ setInterval(async () => {
       lamp.className = 'lamp ' + (on ? 'on' : 'failed');
     }
     const b = document.getElementById('battery');
+    document.getElementById('memory').textContent = s.memory || '—';
+    document.getElementById('cpu').textContent = s.cpu || '—';
     if (b && s.battery) b.textContent = s.battery.level + '%' + (s.battery.charging ? <?= json_encode(t(', ładuje się', ', charging')) ?> : <?= json_encode(t(', nie ładuje się', ', not charging')) ?>);
   } catch (e) {
     for (const lamp of document.querySelectorAll('[data-service]')) lamp.className = 'lamp';
