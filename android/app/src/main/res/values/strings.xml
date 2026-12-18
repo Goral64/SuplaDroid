@@ -152,4 +152,13 @@
     <string name="charger_pick_title">Socket with the charger</string>
     <string name="charger_off">Stop using it</string>
     <string name="charger_empty">No on/off socket on this server yet. Add one in the Cloud first and set its function to power switch.</string>
+    <string name="account_section">Account</string>
+    <string name="password_new_text">Forgot the password? Set a new one here. The Cloud in the browser signs out; sign in again with the new one. The SUPLA apps on phones are not affected.</string>
+    <string name="password_new">Set a new password</string>
+    <string name="password_save">Save</string>
+    <string name="password_busy">Saving the new password…</string>
+    <string name="password_set">New password saved. Use it in the Cloud and the panel.</string>
+    <string name="password_failed">The password was not changed, the log says why.</string>
+    <string name="charger_stuck_title">The phone is not charging</string>
+    <string name="charger_stuck">The socket with the charger is on, but the battery has not risen for two hours. Turning the socket off and on three times did not help. Check the charger and the cable; pulling the plug out and back in often helps.</string>
 </resources>

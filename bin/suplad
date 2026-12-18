@@ -226,6 +226,12 @@ name_phone_channels() {
 # this phone or the server stops, the socket turns the charger back on by itself.
 CHARGER_OFF_MS=3600000
 CHARGER_REARM_SEC=1200
+# A phone does not always take up charging when the charger gets power with the cable already in.
+# If the battery has not risen this long after turning it on, a short break in power, like
+# pulling the plug, usually wakes it; the socket turns itself back on after it. At most a few times.
+CHARGER_CHECK_SEC=1800
+CHARGER_KICK_MS=10000
+CHARGER_KICKS=3
 
 # One command to supla-server over its control socket, as the Cloud does it.
 server_ctl() {
@@ -265,11 +271,40 @@ charger_step() {
 	[ -n "$ids" ] || return 0
 	now=$(date +%s)
 	[ -f "$RUN/charger-armed" ] && armed=$(cat "$RUN/charger-armed")
+	# The app warns while this is there; it goes once the battery rises.
+	if [ -f "$RUN/charger-stuck" ]; then
+		local stuck_at=0
+		read -r stuck_at < "$RUN/charger-stuck"
+		if [ "$level" -gt "$stuck_at" ]; then
+			rm -f "$RUN/charger-stuck"
+		elif [ "$level" -lt "$stuck_at" ]; then
+			echo "$level" > "$RUN/charger-stuck"
+		fi
+	fi
+	if [ -f "$RUN/charger-watch" ]; then
+		local since=0 from=0 kicks=0
+		read -r since from kicks < "$RUN/charger-watch"
+		if [ "$level" -gt "$from" ] || [ "$level" -ge "$OFF_AT" ]; then
+			rm -f "$RUN/charger-watch"
+		elif [ $((now - since)) -ge "$CHARGER_CHECK_SEC" ]; then
+			if [ "$kicks" -ge "$CHARGER_KICKS" ]; then
+				echo "suplad: warning: the phone does not charge at $level% with the socket on; check the charger and the cable"
+				rm -f "$RUN/charger-watch"
+				echo "$level" > "$RUN/charger-stuck"
+			else
+				state=$(server_ctl "ACTION-TURN-OFF-WITH-DURATION:$ids,$CHARGER_KICK_MS")
+				case "$state" in OK:*) echo "charger not charging at $level%, a short break in power" ;; esac
+				echo "$now $level $((kicks + 1))" > "$RUN/charger-watch"
+			fi
+		fi
+	fi
 	if [ "$level" -le "$ON_AT" ]; then
 		# Low: back on, if we had turned it off.
 		[ "$armed" -gt 0 ] || return 0
 		state=$(server_ctl "ACTION-TURN-ON:$ids")
-		case "$state" in OK:*) rm -f "$RUN/charger-armed"; echo "charger on at $level%" ;; esac
+		case "$state" in
+			OK:*) rm -f "$RUN/charger-armed"; echo "$now $level 0" > "$RUN/charger-watch"; echo "charger on at $level%" ;;
+		esac
 	elif [ "$level" -ge "$OFF_AT" ] || [ "$armed" -gt 0 ]; then
 		# Full, or on the way down from full: keep it off, renewing the time before it runs out.
 		[ $((now - armed)) -ge "$CHARGER_REARM_SEC" ] || return 0
@@ -283,6 +318,7 @@ charger_step() {
 
 # A deliberate stop gives the charger back at once, rather than when the socket's hour runs out.
 charger_release() {
+	rm -f "$RUN/charger-watch" "$RUN/charger-stuck"
 	[ -f "$CONF/charger" ] && [ -f "$RUN/charger-armed" ] || return 0
 	local CHANNEL='' ids state
 	. "$CONF/charger"
@@ -309,7 +345,7 @@ cmd_charger() {
 					FROM supla_dev_channel c JOIN supla_iodevice d ON d.id = c.iodevice_id WHERE c.id = $CHANNEL")
 				[ -n "$ids" ] && server_ctl "ACTION-TURN-ON:$ids" >/dev/null
 			fi
-			rm -f "$CONF/charger" "$RUN/charger-armed"
+			rm -f "$CONF/charger" "$RUN/charger-armed" "$RUN/charger-watch" "$RUN/charger-stuck"
 			msg "charger control off" ;;
 		*)
 			local channel=$1 off_at=${2:-80} on_at=${3:-40}
@@ -318,7 +354,7 @@ cmd_charger() {
 				die "the thresholds need 20 <= on < off <= 100"
 			charger_candidates | cut -f1 | grep -qx "$channel" || die "channel $channel is not an on/off switch"
 			printf 'CHANNEL=%s\nOFF_AT=%s\nON_AT=%s\n' "$channel" "$off_at" "$on_at" > "$CONF/charger"
-			rm -f "$RUN/charger-armed"
+			rm -f "$RUN/charger-armed" "$RUN/charger-watch" "$RUN/charger-stuck"
 			msg "charger control on: channel $channel, off at $off_at%, on at $on_at%" ;;
 	esac
 }
@@ -917,6 +953,48 @@ EOF
 	msg "backup saved to $out"
 }
 
+# A new password for the account, for someone who forgot it: the Cloud here cannot send the reset
+# e-mail, and whoever holds the phone owns the server anyway. In the app the password comes in
+# SUPLADROID_PASSWORD, so it never shows in the process list.
+cmd_password() {
+	load_secrets
+	local pass=${SUPLADROID_PASSWORD:-} pass2 hash email started=0 out
+	if [ -z "$pass" ]; then
+		while :; do
+			read -r -s -p "New password for $USER_EMAIL (min. 8 characters): " pass; echo
+			[ ${#pass} -ge 8 ] || { echo "Too short."; continue; }
+			read -r -s -p "Repeat password: " pass2; echo
+			[ "$pass" = "$pass2" ] && break
+			echo "Passwords differ."
+		done
+	fi
+	[ ${#pass} -ge 8 ] || die "the password needs at least 8 characters"
+	# bcrypt with the cost the Cloud uses itself.
+	hash=$(NEW_PASSWORD=$pass php -r 'echo password_hash(getenv("NEW_PASSWORD"), PASSWORD_BCRYPT, ["cost" => 13]);')
+	case "$hash" in '$2y$'*) ;; *) die "could not hash the password" ;; esac
+	email=${USER_EMAIL//\'/\'\'}
+	db_ping || { start_db; started=1; }
+	# Signs out the old sessions like a change in the Cloud does, and lifts the block after three
+	# wrong passwords: the Cloud counts failures since the last reset from the same address.
+	out=$(mariadb -u root -N supla <<SQL
+SET @uid = (SELECT id FROM supla_user WHERE email = '$email');
+UPDATE supla_user SET password = '$hash' WHERE id = @uid;
+DELETE FROM supla_oauth_access_tokens WHERE user_id = @uid AND expires_at IS NOT NULL;
+INSERT INTO supla_audit (event, user_id, created_at, ipv4, text_param)
+	SELECT DISTINCT 3, @uid, UTC_TIMESTAMP(), ipv4, '$email' FROM supla_audit
+	WHERE @uid IS NOT NULL AND event = 2 AND text_param = '$email' AND created_at > UTC_TIMESTAMP() - INTERVAL 1 DAY;
+INSERT INTO supla_audit (event, user_id, created_at, text_param)
+	SELECT 10, @uid, UTC_TIMESTAMP(), '$email' FROM DUAL WHERE @uid IS NOT NULL;
+SELECT IF(@uid IS NULL, 'none', 'ok');
+SQL
+)
+	local rc=$?
+	[ "$started" = 1 ] && mariadb-admin -u root shutdown 2>/dev/null
+	[ "$rc" = 0 ] || die "could not save the new password"
+	[ "$out" = ok ] || die "no account $USER_EMAIL in the database"
+	msg "new password set for $USER_EMAIL"
+}
+
 # Restores a SuplaDroid backup, or the SUPLA Cloud of an unencrypted SuplaOS full backup.
 cmd_restore() {
 	local file=${1:-} tmp="$SDR/tmp/restore" cloud
@@ -998,6 +1076,7 @@ Usage: suplad <command>
                   supervisor, php-fpm, nginx-error, mariadb, stats (hourly health)
   backup [file]   save the database and settings to one file
   restore <file>  set up from a backup (SuplaDroid, or SuplaOS without a password)
+  password        set a new password for the account, when it is forgotten
   charger [list | <channel id> [off at %] [on at %] | off]
                   turn the phone's charger in a SUPLA socket off when the battery
                   is full (default 80%) and on when it runs low (default 40%)
@@ -1020,6 +1099,7 @@ case "${1:-}" in
 	charger) shift; load_secrets; cmd_charger "$@" ;;
 	backup) shift; cmd_backup "$@" ;;
 	restore) shift; cmd_restore "$@" ;;
+	password) cmd_password ;;
 	uninstall) cmd_uninstall ;;
 	_supervise) load_secrets; supervise ;;
 	_report) cmd_report ;;

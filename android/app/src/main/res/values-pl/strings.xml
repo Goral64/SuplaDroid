@@ -151,4 +151,13 @@
     <string name="charger_pick_title">Gniazdko z ładowarką</string>
     <string name="charger_off">Przestań używać</string>
     <string name="charger_empty">Na tym serwerze nie ma jeszcze gniazdka. Najpierw dodaj je w Cloudzie i ustaw funkcję włącznika.</string>
+    <string name="account_section">Konto</string>
+    <string name="password_new_text">Nie pamiętasz hasła? Ustaw tu nowe. Cloud w przeglądarce się wyloguje, zaloguj się nowym. Aplikacji SUPLA w telefonach to nie dotyczy.</string>
+    <string name="password_new">Ustaw nowe hasło</string>
+    <string name="password_save">Zapisz</string>
+    <string name="password_busy">Zapisuję nowe hasło…</string>
+    <string name="password_set">Nowe hasło zapisane. Działa w Cloud i w panelu.</string>
+    <string name="password_failed">Hasło nie zostało zmienione, przyczyna jest w logu.</string>
+    <string name="charger_stuck_title">Telefon się nie ładuje</string>
+    <string name="charger_stuck">Gniazdko z ładowarką jest włączone, ale bateria od dwóch godzin nie przybywa. Trzykrotne wyłączenie i włączenie gniazdka nie pomogło. Sprawdź ładowarkę i kabel; często pomaga wyjęcie i ponowne włożenie wtyczki.</string>
 </resources>

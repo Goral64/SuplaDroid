@@ -23,7 +23,7 @@ telefonach, dlatego szukam chętnych do testów.
    na komputerze i zaloguj się.
 
 Serwer sam startuje po restarcie telefonu. O nowej wersji aplikacja powie sama i pobierze ją jednym
-przyciskiem, dane zostają. „Otwórz” przy adresie Clouda otwiera go w przeglądarce na telefonie, a w menu „Więcej” są kopia zapasowa, ładowarka w gniazdku, dziennik, raporty i ręczne sprawdzenie aktualizacji.
+przyciskiem, dane zostają. „Otwórz” przy adresie Clouda otwiera go w przeglądarce na telefonie, a w menu „Więcej” są nowe hasło do konta, kopia zapasowa, ładowarka w gniazdku, dziennik, raporty i ręczne sprawdzenie aktualizacji.
 Odinstalowanie aplikacji usuwa wszystko, razem z bazą.
 
 W Cloudzie pojawia się też urządzenie „SuplaDroid (host)”, czyli sam telefon: poziom baterii, ładowanie,
@@ -35,7 +35,7 @@ Jeśli ładowarka jest w gniazdku SUPLA połączonym z tym serwerem, wybierz je 
 w gniazdku SUPLA”. SuplaDroid wyłącza gniazdko przy 80% baterii i włącza przy 40%. Wyłącza je zawsze
 tylko na godzinę i co 20 minut przedłuża to, dopóki bateria nie spadnie, a gniazdko odlicza ten czas samo.
 Gdy zatrzymasz serwer, ładowarka włącza się od razu. Gdy telefon albo serwer padnie, gniazdko samo włączy
-ładowarkę najpóźniej po godzinie, nawet po zaniku prądu w międzyczasie. W ustawieniach gniazdka ustaw stan po włączeniu zasilania na włączony. Sprawdzone na Zamel
+ładowarkę najpóźniej po godzinie, nawet po zaniku prądu w międzyczasie. Telefon czasem nie łapie ładowania, gdy ładowarka dostaje prąd z już wpiętym kablem. Jeśli pół godziny po włączeniu gniazdka bateria nie przybywa, SuplaDroid wyłącza je na 10 sekund, najwyżej trzy razy, a potem pokazuje powiadomienie. W ustawieniach gniazdka ustaw stan po włączeniu zasilania na włączony. Sprawdzone na Zamel
 SGW-01; gniazdka z GUI-Generic i SuplaDeviceGUI powinny działać tak samo.
 
 W menu „Więcej” jest przycisk „Zrób kopię zapasową”: baza, hasła i ustawienia w jednym pliku,
@@ -161,6 +161,7 @@ suplad logs        # ostatnie wpisy z logu supla-server
 suplad logs stats  # pomiary zapisywane co godzinę (procesor, pamięć, usługi, bateria)
 suplad backup      # kopia bazy i ustawień do jednego pliku
 suplad restore P   # przywróć z kopii (SuplaDroid albo SuplaOS bez hasła)
+suplad password    # nowe hasło do konta, gdy zapomnisz starego
 suplad charger N   # ładowarka w gniazdku o ID kanału N (suplad charger list - lista, off - wyłącz)
 suplad panel on    # panel w przeglądarce na porcie 8081 (off - wyłącz)
 suplad boot        # uruchamiaj po restarcie telefonu (potrzebna aplikacja Termux:Boot)

@@ -332,6 +332,11 @@ $s = $signed ? state() : null;
   <input type="password" name="password" placeholder="<?= t('Hasło', 'Password') ?>" required>
   <p><button class="main" name="action" value="login"><?= t('Zaloguj', 'Sign in') ?></button></p>
 </form>
+<p class="muted"><?= $IN_APP
+  ? t('Nie pamiętasz hasła? Ustaw nowe w aplikacji SuplaDroid na telefonie: Więcej → Konto.',
+      'Forgot the password? Set a new one in the SuplaDroid app on the phone: More → Account.')
+  : t('Nie pamiętasz hasła? Ustaw nowe w Termuksie na telefonie: suplad password.',
+      'Forgot the password? Set a new one in Termux on the phone: suplad password.') ?></p>
 <?php else: ?>
 <div class="plate">
   <div class="label"><?= t('Adres telefonu', 'Phone address') ?></div>

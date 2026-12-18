@@ -24,7 +24,7 @@ so I am looking for testers.
    on your computer and log in.
 
 The server starts by itself after a phone restart. The app tells you about a new version and downloads
-it with one button; the data stays. "Open" next to the Cloud address opens it in the phone's browser, and the "More" menu has the backup, the charger in a socket, the log, the reports and a manual update check. Uninstalling the app removes everything, the database included.
+it with one button; the data stays. "Open" next to the Cloud address opens it in the phone's browser, and the "More" menu has a new password for the account, the backup, the charger in a socket, the log, the reports and a manual update check. Uninstalling the app removes everything, the database included.
 
 The Cloud also shows a device called "SuplaDroid (host)", which is the phone itself: battery level,
 charging, battery temperature and free space. When less than 1 GB (or 5% of the storage) is left, the app
@@ -35,7 +35,7 @@ sooner. If the charger is in a SUPLA socket connected to this server, choose it 
 SUPLA socket". SuplaDroid turns the socket off at 80% battery and on at 40%. It only ever turns it off for
 an hour, renewed every 20 minutes until the battery runs down, and the socket counts that time itself. When
 you stop the server, the charger comes back on at once. If the phone or the server dies, the socket turns
-the charger back on within the hour, even after a power cut in between. In
+the charger back on within the hour, even after a power cut in between. A phone sometimes does not take up charging when the charger gets power with the cable already in. If the battery has not risen half an hour after the socket goes on, SuplaDroid turns it off for 10 seconds, at most three times, and then shows a notification. In
 the socket's settings, set the state after power-up to on. Tested on a Zamel SGW-01; sockets with
 GUI-Generic and SuplaDeviceGUI should work the same way.
 
@@ -163,6 +163,7 @@ suplad logs        # last supla-server log lines
 suplad logs stats  # hourly measurements (CPU, memory, services, battery)
 suplad backup      # database and settings to one file
 suplad restore F   # set up from a backup (SuplaDroid, or SuplaOS without a password)
+suplad password    # a new password for the account, when you forget the old one
 suplad charger N   # charger in the socket with channel ID N (suplad charger list, off to stop)
 suplad panel on    # the panel in a browser on port 8081 (off to turn it off)
 suplad boot        # start after phone restart (needs the Termux:Boot app)

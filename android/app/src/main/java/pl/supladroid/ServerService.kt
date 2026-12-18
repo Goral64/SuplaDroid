@@ -50,6 +50,7 @@ class ServerService : Service() {
         private const val NOTIFICATION_ID = 1
         private const val ALERTS = "alerts"
         private const val SPACE_ID = 2
+        private const val CHARGER_ID = 3
         private const val PREFS = "server"
         // Mobile data and VPN interfaces: their addresses are not reachable from the home network.
         private val MOBILE_INTERFACE = Regex("^(rmnet|ccmni|pdp|v4-|clat|dummy|tun|ppp|seth|radio|epdg|p2p|umts).*")
@@ -326,6 +327,7 @@ class ServerService : Service() {
                 updateState()
                 writePhoneReadings()
                 checkSpace()
+                checkCharger()
             } catch (e: Exception) {
                 log("Phone readings: $e")
             }
@@ -354,6 +356,32 @@ class ServerService : Service() {
         manager.notify(SPACE_ID, builder
             .setSmallIcon(android.R.drawable.stat_notify_error)
             .setContentTitle(getString(R.string.space_low_title))
+            .setContentText(text)
+            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build())
+    }
+
+    /** One notification when the phone does not charge with the socket on; it goes once the battery rises. */
+    private fun checkCharger() {
+        val stuck = paths.chargerStuck.exists()
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        if (stuck == prefs.getBoolean("charger_warned", false)) return
+        prefs.edit().putBoolean("charger_warned", stuck).apply()
+        val manager = getSystemService(NotificationManager::class.java)
+        if (!stuck) {
+            manager.cancel(CHARGER_ID)
+            return
+        }
+        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val text = getString(R.string.charger_stuck)
+        @Suppress("DEPRECATION")
+        val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, ALERTS) else Notification.Builder(this)
+        manager.notify(CHARGER_ID, builder
+            .setSmallIcon(android.R.drawable.stat_notify_error)
+            .setContentTitle(getString(R.string.charger_stuck_title))
             .setContentText(text)
             .setStyle(Notification.BigTextStyle().bigText(text))
             .setContentIntent(open)

@@ -69,6 +69,8 @@ class MainActivity : Activity() {
     @Volatile private var services: List<Pair<String, Boolean>> = emptyList()
     private var restoreHereNote = 0
     @Volatile private var panelBusy = false
+    @Volatile private var passwordBusy = false
+    private var passwordNote = 0
     private var lastServicesCheck = 0L
     @Volatile private var checkingServices = false
     private var blink = false
@@ -665,6 +667,16 @@ class MainActivity : Activity() {
             }
         }, Ui.lp(this, 10f))
 
+        // The Cloud here sends no e-mails, so a forgotten password is set anew on the phone.
+        section(content, R.string.account_section)
+        val accountText = Ui.body(this, "")
+        content.addView(accountText, Ui.lp(this, 4f))
+        content.addView(Ui.body(this, getString(R.string.password_new_text), Ui.MUTED), Ui.lp(this, 4f))
+        val passwordButton = Ui.quietButton(this, getString(R.string.password_new)) { askNewPassword() }
+        content.addView(passwordButton, Ui.lp(this, 12f))
+        val passwordText = Ui.body(this, "", Ui.MUTED)
+        content.addView(passwordText, Ui.lp(this, 8f))
+
         section(content, R.string.backup_title)
         content.addView(Ui.body(this, getString(R.string.backup_text), Ui.MUTED), Ui.lp(this, 4f))
         val backup = Ui.quietButton(this, getString(R.string.backup_make)) { makeBackup() }
@@ -704,6 +716,8 @@ class MainActivity : Activity() {
         content.addView(Ui.body(this, getString(R.string.charger_text), Ui.MUTED), Ui.lp(this, 4f))
         val chargerText = Ui.body(this, "")
         content.addView(chargerText, Ui.lp(this, 8f))
+        val chargerStuck = Ui.body(this, getString(R.string.charger_stuck), Ui.BAD)
+        content.addView(chargerStuck, Ui.lp(this, 8f))
         val chargerPick = Ui.quietButton(this, getString(R.string.charger_pick)) { pickCharger() }
         content.addView(chargerPick, Ui.lp(this, 12f))
         val chargerOff = Ui.quietButton(this, getString(R.string.charger_off)) { setCharger(listOf("charger", "off")) }
@@ -770,6 +784,13 @@ class MainActivity : Activity() {
                 else -> ""
             }
             restoreText.visibility = if (restoreText.text.isEmpty()) View.GONE else View.VISIBLE
+            accountText.text = accountEmail() ?: "—"
+            // The database must not be busy with a start, a stop or a restore.
+            passwordButton.isEnabled = !passwordBusy && !ServerService.restoring && (state == State.RUNNING || state == State.STOPPED)
+            passwordButton.alpha = if (passwordButton.isEnabled) 1f else 0.4f
+            passwordText.text = if (passwordBusy) getString(R.string.password_busy)
+                else if (passwordNote != 0) getString(passwordNote) else ""
+            passwordText.visibility = if (passwordText.text.isEmpty()) View.GONE else View.VISIBLE
             val panelOn = paths.panelOn
             val ip = ServerService.address ?: ServerService.localAddress(this)
             panelText.text = if (panelOn) getString(R.string.panel_on, "http://${ip ?: "…"}:8081") else getString(R.string.panel_off)
@@ -786,6 +807,7 @@ class MainActivity : Activity() {
             chargerPick.isEnabled = !chargerBusy
             chargerPick.alpha = if (chargerPick.isEnabled) 1f else 0.4f
             chargerOff.visibility = if (charger.isNullOrEmpty()) View.GONE else View.VISIBLE
+            chargerStuck.visibility = if (!charger.isNullOrEmpty() && paths.chargerStuck.exists()) View.VISIBLE else View.GONE
 
             log.visibility = if (showLog) View.VISIBLE else View.GONE
             if (showLog) log.text = readLog(0).lines().filter { it.isNotBlank() }.takeLast(40).joinToString("\n")
@@ -799,6 +821,67 @@ class MainActivity : Activity() {
     }
 
     /** Sockets that can carry the charger: id, socket name and device name, from suplad. */
+    private fun askNewPassword() {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val p = Ui.dp(this@MainActivity, 20f)
+            setPadding(p, p / 2, p, 0)
+        }
+        val pass = Ui.field(this, getString(R.string.password), password = true)
+        val again = Ui.field(this, getString(R.string.password_again), password = true)
+        val error = Ui.label(this, "", Ui.SIGNAL).apply { visibility = View.GONE }
+        box.addView(pass, Ui.lp(this, 0f))
+        box.addView(again, Ui.lp(this, 12f))
+        box.addView(error, Ui.lp(this, 10f))
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle(R.string.password_new)
+            .setView(box)
+            .setPositiveButton(R.string.password_save, null)
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        dialog.setOnShowListener {
+            // Set here, so a wrong entry keeps the dialog open.
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val problem = when {
+                    pass.text.length < 8 -> R.string.error_password
+                    pass.text.toString() != again.text.toString() -> R.string.error_password_again
+                    else -> 0
+                }
+                if (problem != 0) {
+                    error.text = getString(problem)
+                    error.visibility = View.VISIBLE
+                    return@setOnClickListener
+                }
+                dialog.dismiss()
+                setNewPassword(pass.text.toString())
+            }
+        }
+        dialog.show()
+    }
+
+    private fun setNewPassword(newPassword: String) {
+        passwordBusy = true
+        passwordNote = 0
+        refresh?.invoke()
+        Thread {
+            var ok = false
+            try {
+                // In the environment, not on the command line, so it never shows in the process list.
+                Shell.suplad(paths, "password", { line ->
+                    val time = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).format(java.util.Date())
+                    paths.appLog.appendText("$time $line\n")
+                    if (line.startsWith("suplad: new password set")) ok = true
+                }, mapOf("SUPLADROID_PASSWORD" to newPassword))
+            } catch (_: Exception) {
+            }
+            runOnUiThread {
+                passwordBusy = false
+                passwordNote = if (ok) R.string.password_set else R.string.password_failed
+                refresh?.invoke()
+            }
+        }.start()
+    }
+
     private fun chargerCandidates(): List<Triple<String, String, String>> {
         val list = ArrayList<Triple<String, String, String>>()
         Shell.suplad(paths, listOf("charger", "list"), { line ->
@@ -915,12 +998,22 @@ class MainActivity : Activity() {
     private fun shareLog() {
         val head = "SuplaDroid ${Updater.installedVersion(this)}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), " +
             "${Build.MANUFACTURER} ${Build.MODEL}"
+        val email = Regex("""[\w.+-]+@[\w-]+(\.[\w-]+)+""")
         val body = readLog(0).lines().filter { it.isNotBlank() }.takeLast(200)
-            .joinToString("\n") { it.replace(Regex("""[\w.+-]+@[\w-]+(\.[\w-]+)+"""), "<e-mail>") }
+            .joinToString("\n") { it.replace(email, "<e-mail>") }
+        // The charger and suplad's warnings go to the supervisor's log, among a lot of Cloud output.
+        val supervisor = try {
+            File(paths.prefix, "var/lib/supladroid/log/supervisor.log").useLines { lines ->
+                lines.filter { it.contains("charger") || it.contains("suplad:") }.toList().takeLast(50)
+            }.joinToString("\n") { it.replace(email, "<e-mail>") }
+        } catch (_: Exception) {
+            ""
+        }
+        val text = if (supervisor.isEmpty()) "$head\n\n$body" else "$head\n\n$body\n\n--- supervisor\n$supervisor"
         val send = Intent(Intent.ACTION_SEND)
             .setType("text/plain")
             .putExtra(Intent.EXTRA_SUBJECT, "SuplaDroid log")
-            .putExtra(Intent.EXTRA_TEXT, "$head\n\n$body")
+            .putExtra(Intent.EXTRA_TEXT, text)
         startActivity(Intent.createChooser(send, getString(R.string.log_share)))
     }
 
