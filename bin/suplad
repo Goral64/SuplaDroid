@@ -525,6 +525,20 @@ start_db() {
 	die "MariaDB did not start, see $PREFIX/var/lib/mysql/*.err"
 }
 
+# MariaDB has its own copy of the time zones, empty until loaded. Without it CONVERT_TZ gives NULL and
+# supla-server sends devices UTC instead of the account's time (an hour behind in a Polish winter).
+# Loaded again when tzdata brings new rules.
+load_timezones() {
+	local zi="$PREFIX/share/zoneinfo" ver
+	[ -d "$zi" ] || return 0
+	ver=$(sed -n '1s/^# version //p' "$zi/tzdata.zi" 2>/dev/null)
+	[ "$(cat "$CONF/timezones" 2>/dev/null)" = "$ver" ] &&
+		[ "$(mariadb -u root -N -e "SELECT COUNT(*) FROM mysql.time_zone_name")" != 0 ] && return 0
+	mysql_tzinfo_to_sql "$zi" 2>/dev/null | mariadb -u root mysql || return 1
+	echo "$ver" > "$CONF/timezones"
+	msg "time zones loaded into the database (tzdata $ver)"
+}
+
 start_services() {
 	mkdir -p "$LOG" "$RUN" "$SDR/tmp" "$(dirname "$SOCKET")"
 	start_db
@@ -689,6 +703,7 @@ cmd_start() {
 	# Always fresh, so fixes in the web server settings reach existing installs too.
 	write_web_conf
 	start_db
+	(load_timezones) || msg "warning: could not load the time zones"
 	fix_cloud
 	# Backups the app made but never handed over (it was closed in between) only take room.
 	[ -n "${SUPLADROID_APP:-}" ] && find "$SDR/backups" -name '*.tar.gz' -mmin +60 -delete 2>/dev/null
