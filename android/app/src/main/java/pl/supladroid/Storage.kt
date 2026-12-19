@@ -10,8 +10,10 @@ class Space(val free: Long, val total: Long, val data: Long) {
     /** Below 1 GB or 5% of the storage, whichever is more. */
     val low get() = free < maxOf(LOW_BYTES, total / 20)
 
+    // Non-breaking, so a narrow screen never splits "178 MB".
     fun text(context: Context): String = context.getString(R.string.space_value,
-        Formatter.formatShortFileSize(context, free), Formatter.formatShortFileSize(context, data))
+        Formatter.formatShortFileSize(context, free).replace(' ', '\u00A0'),
+        Formatter.formatShortFileSize(context, data).replace(' ', '\u00A0'))
 
     companion object {
         const val LOW_BYTES = 1_000_000_000L

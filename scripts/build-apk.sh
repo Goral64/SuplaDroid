@@ -13,6 +13,8 @@
 set -euo pipefail
 
 TERMUX_PACKAGES_COMMIT=b727714e2e552c47af4372556a2fd8c87e93a767
+# PHP 8.5.14
+PHP_COMMIT=7b184ebacdb7893700445b02282832e0522eb7f6
 APP_PACKAGE=pl.supladroid
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 WORK=${WORK:-$ROOT/build}
@@ -29,6 +31,10 @@ fi
 git -C "$TP" fetch --quiet origin "$TERMUX_PACKAGES_COMMIT" 2>/dev/null || true
 git -C "$TP" checkout --quiet --force "$TERMUX_PACKAGES_COMMIT"
 git -C "$TP" clean -fdq packages
+# PHP security releases come faster than we move the whole tree: only its recipe from a newer commit.
+git -C "$TP" fetch --quiet origin "$PHP_COMMIT" 2>/dev/null || true
+rm -rf "$TP/packages/php"
+git -C "$TP" checkout --quiet "$PHP_COMMIT" -- packages/php
 sed -i "s|^TERMUX_APP__PACKAGE_NAME=\"com.termux\"|TERMUX_APP__PACKAGE_NAME=\"$APP_PACKAGE\"|" "$TP/scripts/properties.sh"
 grep -q "^TERMUX_APP__PACKAGE_NAME=\"$APP_PACKAGE\"" "$TP/scripts/properties.sh" || {
 	echo "could not set the package name in termux-packages" >&2; exit 1; }
