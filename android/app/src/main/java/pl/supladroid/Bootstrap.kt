@@ -116,7 +116,17 @@ object Bootstrap {
             val new = File(paths.staging, dir)
             new.mkdirs()
             for (item in old.listFiles()!!) {
-                if (dir == "var/lib/supladroid" && item.name == CLOUD) continue
+                if (dir == "var/lib/supladroid" && item.name == CLOUD) {
+                    // Only its logs stay, so the panel still shows what happened before the update.
+                    val logs = File(item, "var/log")
+                    val newLogs = File(new, "$CLOUD/var/log")
+                    if (logs.isDirectory) {
+                        newLogs.deleteRecursively()
+                        newLogs.parentFile!!.mkdirs()
+                        logs.renameTo(newLogs)
+                    }
+                    continue
+                }
                 val target = File(new, item.name)
                 target.deleteRecursively()
                 if (!item.renameTo(target)) throw IllegalStateException("Could not move $dir/${item.name}")

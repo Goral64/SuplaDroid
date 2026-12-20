@@ -664,6 +664,7 @@ supervise() {
 			last_stats=$SECONDS
 		fi
 		(write_usage) || echo "suplad: warning: usage reading failed"
+		trim_logs
 		console supla:dispatch-cyclic-tasks --no-interaction
 		console messenger:consume --no-interaction --memory-limit=128M --time-limit=50 -q
 		sleep 5
@@ -822,9 +823,52 @@ cmd_info() {
 cmd_logs() {
 	local name=${1:-supla-server}
 	case "$name" in
+		pack) pack_logs ;;
 		mariadb) tail -n 50 "$PREFIX"/var/lib/mysql/*.err ;;
+		app) tail -n 50 "${PREFIX%/*}/app.log" ;;
+		cloud) tail -n 50 "$(ls -t "$CLOUD"/var/log/*.log 2>/dev/null | head -1)" ;;
 		*) tail -n 50 "$LOG/$name.log" ;;
 	esac
+}
+
+# Every log in one file for a forum post or an e-mail, with the e-mail addresses cut out.
+pack_logs() {
+	local dir="$HOME" tmp="$SDR/tmp/logs" out f
+	[ -d "$HOME/storage/downloads" ] && dir="$HOME/storage/downloads"
+	if [ -n "${SUPLADROID_APP:-}" ]; then
+		dir="$SDR/backups"
+		# The app hands the file over and keeps no copy; old ones are only waste.
+		find "$dir" -name 'supladroid-logs-*.tar.gz' -mmin +60 -delete 2>/dev/null
+	fi
+	mkdir -p "$dir"
+	out="$dir/supladroid-logs-$(date +%Y%m%d-%H%M%S).tar.gz"
+	rm -rf "$tmp"
+	mkdir -p "$tmp/cloud"
+	cmd_info > "$tmp/info.txt" 2>&1
+	# The last megabyte of each is plenty; the Cloud writes one file a day, the last two days will do.
+	for f in "$LOG"/*.log "$PREFIX"/var/lib/mysql/*.err "${PREFIX%/*}/app.log"; do
+		# A long log moved to .1 a moment ago would be nearly empty without it.
+		[ -e "$f" ] && cat "$f.1" "$f" 2>/dev/null | tail -c 1048576 > "$tmp/${f##*/}"
+	done
+	for f in $(find "$CLOUD/var/log" -name '*.log' -mtime -2 2>/dev/null); do
+		tail -c 1048576 "$f" > "$tmp/cloud/${f##*/}"
+	done
+	for f in $(find "$tmp" -type f); do
+		sed_i -E 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+/<e-mail>/g' "$f"
+	done
+	(cd "$tmp" && tar czf "$out" -- *) || { rm -rf "$tmp" "$out"; die "could not write $out"; }
+	rm -rf "$tmp"
+	msg "logs saved to $out"
+}
+
+# Our logs have no rotation of their own: past 2 MB the last megabyte moves to .1 and the log
+# starts again. Truncating in place keeps the programs that append to it writing.
+trim_logs() {
+	local f
+	for f in $(find "$LOG" "$PREFIX/var/lib/mysql" "${PREFIX%/*}" -maxdepth 1 \
+			\( -name '*.log' -o -name '*.err' \) -size +2048k 2>/dev/null); do
+		tail -c 1048576 "$f" > "$f.1" && : > "$f"
+	done
 }
 
 ask_account() {
@@ -1130,7 +1174,8 @@ Usage: suplad <command>
   status          show what is running
   info            addresses and account
   logs [name]     last log lines: supla-server (default), supla-scheduler,
-                  supervisor, php-fpm, nginx-error, mariadb, stats (hourly health)
+                  supervisor, php-fpm, nginx-error, mariadb, cloud, stats (hourly health);
+                  logs pack: all logs in one file, without e-mail addresses
   backup [file]   save the database and settings to one file
   restore <file>  set up from a backup (SuplaDroid, or SuplaOS without a password)
   password        set a new password for the account, when it is forgotten

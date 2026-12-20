@@ -56,6 +56,8 @@ class MainActivity : Activity() {
     // A backup suplad made, waiting for the user to choose where to keep it.
     private var pendingBackup: File? = null
     @Volatile private var backupBusy = false
+    @Volatile private var logsBusy = false
+    private var logsFailed = false
     private var updateFailed = false
     private var backupNote = 0
     private var backupName = ""
@@ -745,6 +747,10 @@ class MainActivity : Activity() {
         val toggle = Ui.quietButton(this, "") { showLog = !showLog; refresh?.invoke() }
         content.addView(toggle, Ui.lp(this, 4f))
         content.addView(Ui.quietButton(this, getString(R.string.log_share)) { shareLog() }, Ui.lp(this, 10f))
+        val packLogs = Ui.quietButton(this, getString(R.string.logs_share)) { shareLogs() }
+        content.addView(packLogs, Ui.lp(this, 10f))
+        val logsText = Ui.body(this, getString(R.string.logs_text), Ui.MUTED)
+        content.addView(logsText, Ui.lp(this, 8f))
         val log = logView()
         content.addView(log, Ui.lp(this, 12f))
 
@@ -786,6 +792,9 @@ class MainActivity : Activity() {
             check.isEnabled = !Updater.checking
             check.alpha = if (check.isEnabled) 1f else 0.4f
 
+            packLogs.isEnabled = !logsBusy
+            packLogs.alpha = if (packLogs.isEnabled) 1f else 0.4f
+            logsText.text = getString(if (logsBusy) R.string.logs_busy else if (logsFailed) R.string.logs_failed else R.string.logs_text)
             backup.isEnabled = !backupBusy && pendingBackup == null
             backup.alpha = if (backup.isEnabled) 1f else 0.4f
             backupText.text = if (backupBusy) getString(R.string.backup_busy)
@@ -1043,6 +1052,43 @@ class MainActivity : Activity() {
             .putExtra(Intent.EXTRA_SUBJECT, "SuplaDroid log")
             .putExtra(Intent.EXTRA_TEXT, text)
         startActivity(Intent.createChooser(send, getString(R.string.log_share)))
+    }
+
+    /** Every log of the server packed by suplad (e-mails cut out), handed to the app the user picks. */
+    private fun shareLogs() {
+        logsBusy = true
+        logsFailed = false
+        refresh?.invoke()
+        Thread {
+            var made: File? = null
+            try {
+                Shell.suplad(paths, listOf("logs", "pack"), { line ->
+                    if (line.startsWith("suplad: logs saved to ")) made = File(line.substringAfter("saved to ").trim())
+                    else if (line.isNotBlank()) {
+                        val time = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).format(java.util.Date())
+                        paths.appLog.appendText("$time $line\n")
+                    }
+                })
+            } catch (_: Exception) {
+            }
+            runOnUiThread {
+                logsBusy = false
+                val file = made?.takeIf { it.exists() }
+                if (file == null) {
+                    logsFailed = true
+                } else {
+                    val uri = LogsProvider.uri(file)
+                    val send = Intent(Intent.ACTION_SEND)
+                        .setType("application/gzip")
+                        .putExtra(Intent.EXTRA_STREAM, uri)
+                        .putExtra(Intent.EXTRA_SUBJECT, "SuplaDroid logs")
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    send.clipData = android.content.ClipData.newRawUri(file.name, uri)
+                    startActivity(Intent.createChooser(send, getString(R.string.logs_share)))
+                }
+                refresh?.invoke()
+            }
+        }.start()
     }
 
     /** The tick box for the anonymous reports, the same in the wizard and on the status screen. */

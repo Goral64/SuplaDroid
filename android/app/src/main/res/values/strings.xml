@@ -133,6 +133,10 @@
     <string name="reports_none">On. Nothing sent yet.</string>
     <string name="reports_sent">On. Last report: %1$s.</string>
     <string name="log_share">Share the log</string>
+    <string name="logs_share">Share all logs</string>
+    <string name="logs_busy">Packing the logs…</string>
+    <string name="logs_failed">Could not pack the logs, the log says why.</string>
+    <string name="logs_text">The server\'s logs in one file, without e-mail addresses, for the forum or an e-mail.</string>
     <string name="more">More</string>
     <string name="more_title">More</string>
     <string name="about_title">About the app</string>

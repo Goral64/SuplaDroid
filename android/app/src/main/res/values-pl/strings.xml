@@ -132,6 +132,10 @@
     <string name="reports_none">Włączone. Jeszcze nic nie wysłano.</string>
     <string name="reports_sent">Włączone. Ostatni raport: %1$s.</string>
     <string name="log_share">Udostępnij dziennik</string>
+    <string name="logs_share">Udostępnij wszystkie dzienniki</string>
+    <string name="logs_busy">Pakuję dzienniki…</string>
+    <string name="logs_failed">Nie udało się spakować dzienników, przyczyna jest w dzienniku.</string>
+    <string name="logs_text">Dzienniki serwera w jednym pliku, bez adresów e-mail, na forum albo do e-maila.</string>
     <string name="more">Więcej</string>
     <string name="more_title">Więcej</string>
     <string name="about_title">O aplikacji</string>

@@ -23,7 +23,7 @@ telefonach, dlatego szukam chętnych do testów.
    na komputerze i zaloguj się.
 
 Serwer sam startuje po restarcie telefonu. O nowej wersji aplikacja powie sama i pobierze ją jednym
-przyciskiem, dane zostają. „Otwórz” przy adresie Clouda otwiera go w przeglądarce na telefonie, a w menu „Więcej” są nowe hasło do konta, kopia zapasowa, ładowarka w gniazdku, dziennik, raporty i ręczne sprawdzenie aktualizacji.
+przyciskiem, dane zostają. „Otwórz” przy adresie Clouda otwiera go w przeglądarce na telefonie, a w menu „Więcej” są nowe hasło do konta, kopia zapasowa, ładowarka w gniazdku, dziennik (także wszystkie dzienniki serwera w jednym pliku do wysłania), raporty i ręczne sprawdzenie aktualizacji.
 Odinstalowanie aplikacji usuwa wszystko, razem z bazą.
 
 W Cloudzie pojawia się też urządzenie „SuplaDroid (host)”, czyli sam telefon: poziom baterii, ładowanie,
@@ -51,8 +51,8 @@ jeśli przywracanie się nie uda.
 Serwerem można też zarządzać z przeglądarki na komputerze. W menu „Więcej” włączasz „Panel w przeglądarce”
 i otwierasz podany adres, np. `http://192.168.1.50:8081`. Logujesz się tym samym kontem co do Clouda.
 W panelu widać nazwę telefonu, stan usług, baterię, wolne miejsce oraz ile pamięci i procesora zajmuje SuplaDroid, można pobrać kopię zapasową na komputer, wgrać kopię z komputera
-na telefon (przywracasz ją potem w aplikacji, przyciskiem w ramce na ekranie stanu), przejrzeć dziennik
-i uruchomić usługi ponownie. Panel jest domyślnie wyłączony. Włączaj go tylko w domowej sieci, bo telefon
+na telefon (przywracasz ją potem w aplikacji, przyciskiem w ramce na ekranie stanu), przejrzeć dzienniki
+(SuplaDroid, serwer SUPLA, Cloud, baza danych i inne) i pobrać je bez adresów e-mail, np. na forum, oraz uruchomić usługi ponownie. Panel jest domyślnie wyłączony. Włączaj go tylko w domowej sieci, bo telefon
 otwiera port w każdym Wi-Fi, do którego się podłączy. Po 5 złych hasłach panel blokuje adres na kwadrans.
 
 Tak samo przywrócisz SUPLA Cloud z pełnej kopii [SuplaOS](https://github.com/Goral64/SuplaOS), jeśli
@@ -159,6 +159,7 @@ suplad stop        # zatrzymaj
 suplad start       # uruchom
 suplad logs        # ostatnie wpisy z logu supla-server
 suplad logs stats  # pomiary zapisywane co godzinę (procesor, pamięć, usługi, bateria)
+suplad logs pack   # wszystkie dzienniki w jednym pliku, bez adresów e-mail
 suplad backup      # kopia bazy i ustawień do jednego pliku
 suplad restore P   # przywróć z kopii (SuplaDroid albo SuplaOS bez hasła)
 suplad password    # nowe hasło do konta, gdy zapomnisz starego

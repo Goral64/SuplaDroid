@@ -153,12 +153,60 @@ function log_file(): string {
     return $IN_APP ? dirname($PREFIX) . '/app.log' : "$SDR/log/supervisor.log";
 }
 
+/** The logs the panel shows, each one or more files; the first is the one the app shows too. */
+function log_sets(): array {
+    global $PREFIX, $SDR, $IN_APP;
+    $L = "$SDR/log";
+    // The Cloud writes a file a day for each kind (e-mail, http-client...): the newest day of each.
+    $cloud = [];
+    foreach (glob("$SDR/cloud/var/log/*.log") ?: [] as $f) {
+        $kind = preg_replace('/-\d{4}-\d{2}-\d{2}\.log$/', '', basename($f));
+        if (!isset($cloud[$kind]) || filemtime($f) > filemtime($cloud[$kind])) $cloud[$kind] = $f;
+    }
+    $sets = [
+        'supladroid' => ['SuplaDroid', [log_file()]],
+        'supla-server' => [t('Serwer SUPLA', 'SUPLA server'), ["$L/supla-server.log"]],
+        'supla-scheduler' => [t('Harmonogramy', 'Schedules'), ["$L/supla-scheduler.log"]],
+        'cloud' => ['Cloud', array_values($cloud)],
+        'php-fpm' => ['PHP', ["$L/php-fpm.log"]],
+        'nginx' => [t('Serwer WWW', 'Web server'), ["$L/nginx-error.log"]],
+        'mariadb' => [t('Baza danych', 'Database'), array_merge(glob("$PREFIX/var/lib/mysql/*.err") ?: [], ["$L/mariadb.log"])],
+        'phone-device' => [t('Telefon jako urządzenie', 'Phone as a device'), ["$L/phone-device.log"]],
+    ];
+    if ($IN_APP) $sets['supervisor'] = [t('Nadzór', 'Supervisor'), ["$L/supervisor.log"]];
+    return array_filter($sets, fn($set) => array_filter($set[1], 'is_file'));
+}
+
+/** The last lines of a log; with several files, each under its own name. */
+function log_tail(array $files, int $count): string {
+    $files = array_values(array_filter($files, 'is_file'));
+    $out = [];
+    foreach ($files as $f) {
+        $text = preg_replace("/\n{2,}/", "\n", tail_lines($f, $count));
+        $out[] = count($files) > 1 ? '== ' . basename($f) . "\n" . $text : $text;
+    }
+    return implode("\n\n", $out);
+}
+
+function hide_emails(string $text): string {
+    return preg_replace('/[\w.%+-]+@[\w-]+(\.[\w-]+)+/', '<e-mail>', $text);
+}
+
+/** The end of a file; suplad moves a long log to .1 and starts it again, so that one is read first. */
+function tail_bytes(string $file, int $bytes): string {
+    $text = '';
+    foreach (["$file.1", $file] as $part) {
+        $f = @fopen($part, 'rb');
+        if (!$f) continue;
+        fseek($f, max(0, filesize($part) - $bytes));
+        $text .= (string)stream_get_contents($f);
+        fclose($f);
+    }
+    return substr($text, -$bytes);
+}
+
 function tail_lines(string $file, int $count): string {
-    $f = @fopen($file, 'rb');
-    if (!$f) return '';
-    fseek($f, max(0, filesize($file) - 64 * 1024));
-    $lines = explode("\n", rtrim((string)stream_get_contents($f)));
-    fclose($f);
+    $lines = explode("\n", rtrim(tail_bytes($file, 64 * 1024)));
     return implode("\n", array_slice($lines, -$count));
 }
 
@@ -217,6 +265,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         if ($file) @unlink($file);
         $error = t('Nie udało się zrobić kopii: ', 'Could not make the backup: ') . trim($out);
+    } elseif ($action === 'logs') {
+        [$rc, $out] = suplad(['logs', 'pack']);
+        $file = preg_match('/logs saved to (\S+)/', $out, $m) ? $m[1] : '';
+        if ($rc === 0 && is_file($file)) {
+            header('Content-Type: application/gzip');
+            header('Content-Disposition: attachment; filename="' . basename($file) . '"');
+            header('Content-Length: ' . filesize($file));
+            readfile($file);
+            unlink($file);
+            exit;
+        }
+        if ($file) @unlink($file);
+        $error = t('Nie udało się spakować dzienników: ', 'Could not pack the logs: ') . trim($out);
     } elseif ($action === 'upload') {
         $up = $_FILES['backup'] ?? null;
         @mkdir($INCOMING, 0700, true);
@@ -263,10 +324,17 @@ if ($signed && isset($_GET['state'])) {
     echo json_encode(state());
     exit;
 }
+$sets = $signed ? log_sets() : [];
+$view = isset($sets[$_GET['view'] ?? '']) ? $_GET['view'] : 'supladroid';
 if ($signed && isset($_GET['log'])) {
+    $key = isset($sets[$_GET['log']]) ? $_GET['log'] : 'supladroid';
+    $files = array_filter($sets[$key][1] ?? [], 'is_file');
     header('Content-Type: text/plain; charset=utf-8');
-    header('Content-Disposition: attachment; filename="supladroid.log"');
-    readfile(log_file());
+    header('Content-Disposition: attachment; filename="supladroid-' . $key . '.log"');
+    foreach ($files as $f) {
+        if (count($files) > 1) echo '== ', basename($f), "\n";
+        echo hide_emails(tail_bytes($f, 4 * 1024 * 1024)), "\n";
+    }
     exit;
 }
 
@@ -313,6 +381,7 @@ $s = $signed ? state() : null;
     border: 2px solid #22211F; border-radius: 3px; background: #F8F6F1; margin: 6px 0; }
   form { margin: 0; }
   .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+  .logs a, .logs b { margin-right: 14px; white-space: nowrap; }
   pre { background: #F8F6F1; border: 1px solid #C9C3B6; padding: 12px; overflow: auto; max-height: 420px; font-size: 12px;
     white-space: pre-wrap; word-break: break-all; }
   a { color: inherit; }
@@ -408,9 +477,16 @@ $s = $signed ? state() : null;
 <?php endif ?>
 
 <hr style="margin-top:28px">
-<div class="label"><?= t('Dziennik', 'Log') ?></div>
-<pre id="log"><?= h(preg_replace("/\n{2,}/", "\n", tail_lines(log_file(), 200))) ?></pre>
-<p><a href="/?log=1"><?= t('Pobierz cały dziennik', 'Download the whole log') ?></a></p>
+<div class="label" id="logs"><?= t('Dzienniki', 'Logs') ?></div>
+<p class="logs"><?php foreach ($sets as $key => [$label]): ?>
+  <?= $key === $view ? '<b>' . h($label) . '</b>' : '<a href="/?view=' . h($key) . '#logs">' . h($label) . '</a>' ?>
+<?php endforeach ?></p>
+<pre id="log"><?= h(log_tail($sets[$view][1] ?? [], 200)) ?></pre>
+<p><a href="/?log=<?= h($view) ?>"><?= t('Pobierz ten dziennik', 'Download this log') ?></a></p>
+<form method="post"><input type="hidden" name="csrf" value="<?= $csrf ?>">
+  <button name="action" value="logs"><?= t('Pobierz wszystkie dzienniki', 'Download all logs') ?></button></form>
+<p class="muted"><?= t('Pobrane dzienniki są bez adresów e-mail, można je wrzucić na forum.',
+    'Downloaded logs have the e-mail addresses cut out, so they can go to the forum.') ?></p>
 
 <script>
 const log = document.getElementById('log');

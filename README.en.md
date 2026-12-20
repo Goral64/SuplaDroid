@@ -24,7 +24,7 @@ so I am looking for testers.
    on your computer and log in.
 
 The server starts by itself after a phone restart. The app tells you about a new version and downloads
-it with one button; the data stays. "Open" next to the Cloud address opens it in the phone's browser, and the "More" menu has a new password for the account, the backup, the charger in a socket, the log, the reports and a manual update check. Uninstalling the app removes everything, the database included.
+it with one button; the data stays. "Open" next to the Cloud address opens it in the phone's browser, and the "More" menu has a new password for the account, the backup, the charger in a socket, the log (also all server logs in one file to send), the reports and a manual update check. Uninstalling the app removes everything, the database included.
 
 The Cloud also shows a device called "SuplaDroid (host)", which is the phone itself: battery level,
 charging, battery temperature and free space. When less than 1 GB (or 5% of the storage) is left, the app
@@ -52,7 +52,8 @@ The server can also be managed from a browser on the computer. Turn on "Panel in
 menu and open the address shown, e.g. `http://192.168.1.50:8081`. Sign in with the same account as for the
 Cloud. The panel shows the phone's name, the services, the battery, the free space and how much memory and CPU SuplaDroid takes, downloads a backup to the computer, uploads a backup
 from the computer to the phone (you then restore it in the app, with the button in the box on the status
-screen), shows the log and restarts the services. The panel is off by default. Turn it on only on the home
+screen), shows the logs (SuplaDroid, the SUPLA server, the Cloud, the database and more), downloads them without
+e-mail addresses, e.g. for the forum, and restarts the services. The panel is off by default. Turn it on only on the home
 network, because the phone opens the port in every Wi-Fi it joins. After 5 wrong passwords the panel blocks
 the address for a quarter of an hour.
 
@@ -161,6 +162,7 @@ suplad stop        # stop
 suplad start       # start
 suplad logs        # last supla-server log lines
 suplad logs stats  # hourly measurements (CPU, memory, services, battery)
+suplad logs pack   # all logs in one file, without e-mail addresses
 suplad backup      # database and settings to one file
 suplad restore F   # set up from a backup (SuplaDroid, or SuplaOS without a password)
 suplad password    # a new password for the account, when you forget the old one
