@@ -18,6 +18,7 @@ RUN="$SDR/run"
 CLOUD="$SDR/cloud"
 SOCKET="$PREFIX/var/run/supla/supla-server-ctrl.sock"
 HTTP_PORT="${SUPLADROID_HTTP_PORT:-8080}"
+ISSUES_URL="https://supladroid-issues.goral64.pl/issues"
 PANEL_PORT=8081
 PANEL="$PREFIX/share/supladroid/panel"
 
@@ -832,33 +833,68 @@ cmd_logs() {
 }
 
 # Every log in one file for a forum post or an e-mail, with the e-mail addresses cut out.
+# With [out] and a description, a problem report: the description goes first, as issue.txt.
 pack_logs() {
-	local dir="$HOME" tmp="$SDR/tmp/logs" out f
-	[ -d "$HOME/storage/downloads" ] && dir="$HOME/storage/downloads"
-	if [ -n "${SUPLADROID_APP:-}" ]; then
-		dir="$SDR/backups"
-		# The app hands the file over and keeps no copy; old ones are only waste.
-		find "$dir" -name 'supladroid-logs-*.tar.gz' -mmin +60 -delete 2>/dev/null
+	local dir="$HOME" tmp="$SDR/tmp/logs" out=${1:-} f files bytes=1048576
+	# A problem report stays small, a few hundred KB even over mobile data: a quarter of a megabyte of each log.
+	[ -n "${2:-}" ] && bytes=262144
+	if [ -z "$out" ]; then
+		[ -d "$HOME/storage/downloads" ] && dir="$HOME/storage/downloads"
+		if [ -n "${SUPLADROID_APP:-}" ]; then
+			dir="$SDR/backups"
+			# The app hands the file over and keeps no copy; old ones are only waste.
+			find "$dir" -name 'supladroid-logs-*.tar.gz' -mmin +60 -delete 2>/dev/null
+		fi
+		mkdir -p "$dir"
+		out="$dir/supladroid-logs-$(date +%Y%m%d-%H%M%S).tar.gz"
 	fi
-	mkdir -p "$dir"
-	out="$dir/supladroid-logs-$(date +%Y%m%d-%H%M%S).tar.gz"
 	rm -rf "$tmp"
 	mkdir -p "$tmp/cloud"
+	[ -n "${2:-}" ] && printf 'Nick: %s\n\n%s\n' "${3:--}" "$2" > "$tmp/issue.txt"
 	cmd_info > "$tmp/info.txt" 2>&1
 	# The last megabyte of each is plenty; the Cloud writes one file a day, the last two days will do.
 	for f in "$LOG"/*.log "$PREFIX"/var/lib/mysql/*.err "${PREFIX%/*}/app.log"; do
 		# A long log moved to .1 a moment ago would be nearly empty without it.
-		[ -e "$f" ] && cat "$f.1" "$f" 2>/dev/null | tail -c 1048576 > "$tmp/${f##*/}"
+		[ -e "$f" ] && cat "$f.1" "$f" 2>/dev/null | tail -c "$bytes" > "$tmp/${f##*/}"
 	done
 	for f in $(find "$CLOUD/var/log" -name '*.log' -mtime -2 2>/dev/null); do
-		tail -c 1048576 "$f" > "$tmp/cloud/${f##*/}"
+		tail -c "$bytes" "$f" > "$tmp/cloud/${f##*/}"
 	done
+	# Tokens and passwords should never be in them; should one slip into a log, it does not go out.
 	for f in $(find "$tmp" -type f); do
-		sed_i -E 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+/<e-mail>/g' "$f"
+		sed_i -E -e 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+/<e-mail>/g' \
+			-e 's/("[A-Za-z_]*([Tt]oken|[Pp]assword|[Ss]ecret)"[[:space:]]*:[[:space:]]*")[^"]*/\1<hidden>/g' \
+			-e 's/([Bb]earer )[A-Za-z0-9._~+\/=-]+/\1<hidden>/g' "$f"
 	done
-	(cd "$tmp" && tar czf "$out" -- *) || { rm -rf "$tmp" "$out"; die "could not write $out"; }
+	# The receiver reads only the first file for the description.
+	files=$(cd "$tmp" && ls | grep -vx issue.txt)
+	[ -f "$tmp/issue.txt" ] && files="issue.txt $files"
+	(cd "$tmp" && tar czf "$out" -- $files) || { rm -rf "$tmp" "$out"; die "could not write $out"; }
 	rm -rf "$tmp"
-	msg "logs saved to $out"
+	[ -n "${2:-}" ] || msg "logs saved to $out"
+}
+
+# A problem report to the author of SuplaDroid: the description and every log, as "logs pack" makes
+# them. The answer is a short code to quote on the forum.
+cmd_issue() {
+	local text=${1:-} nick=${2:-} pack="$SDR/tmp/issue.tar.gz" code status
+	[ -n "${text// /}" ] || die 'usage: suplad issue "what went wrong" [forum nick]'
+	mkdir -p "$SDR/tmp"
+	pack_logs "$pack" "$text" "$nick"
+	code=$(curl -sS --max-time 180 -w '\n%{http_code}' -H 'Content-Type: application/gzip' \
+		--data-binary @"$pack" "$ISSUES_URL" 2>&1)
+	rm -f "$pack"
+	# The answer's first line, and the HTTP status curl adds as the last one (000: no connection).
+	status=${code##*$'\n'}
+	code=$(echo "$code" | head -n1 | cut -c1-120)
+	case "$status" in
+		200) [[ "$code" =~ ^SDR-[A-Z0-9]{4}$ ]] || die "the server said: $code"
+			msg "problem report sent, code $code" ;;
+		000) die "could not reach the server: $code" ;;
+		413) die "the logs are too big to send, share them from the app or the panel instead" ;;
+		[0-9][0-9][0-9]) die "the server said: $code" ;;
+		*) die "could not send the problem report: $code" ;;
+	esac
 }
 
 # Our logs have no rotation of their own: past 2 MB the last megabyte moves to .1 and the log
@@ -1176,6 +1212,9 @@ Usage: suplad <command>
   logs [name]     last log lines: supla-server (default), supla-scheduler,
                   supervisor, php-fpm, nginx-error, mariadb, cloud, stats (hourly health);
                   logs pack: all logs in one file, without e-mail addresses
+  issue "text" [nick]
+                  send a problem report with all logs to the author of SuplaDroid;
+                  the answer is a code to quote on the forum (kept 90 days)
   backup [file]   save the database and settings to one file
   restore <file>  set up from a backup (SuplaDroid, or SuplaOS without a password)
   password        set a new password for the account, when it is forgotten
@@ -1196,6 +1235,7 @@ case "${1:-}" in
 	status) cmd_status ;;
 	info) cmd_info ;;
 	logs) shift; cmd_logs "$@" ;;
+	issue) shift; cmd_issue "$@" ;;
 	boot) cmd_boot ;;
 	panel) shift; cmd_panel "$@" ;;
 	charger) shift; load_secrets; cmd_charger "$@" ;;

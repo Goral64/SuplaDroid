@@ -278,6 +278,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         if ($file) @unlink($file);
         $error = t('Nie udało się spakować dzienników: ', 'Could not pack the logs: ') . trim($out);
+    } elseif ($action === 'issue') {
+        $text = trim(mb_substr($_POST['text'] ?? '', 0, 3000));
+        $nick = trim(mb_substr($_POST['nick'] ?? '', 0, 40));
+        if ($text === '') {
+            $error = t('Opisz najpierw, co nie działa.', 'Describe first what does not work.');
+        } else {
+            [$rc, $out] = suplad(array_merge(['issue', $text], $nick !== '' ? [$nick] : []));
+            if ($rc === 0 && preg_match('/code (SDR-[A-Z0-9]{4})/', $out, $m)) {
+                $issue = $m[1];
+            } else {
+                $issue_text = $text;
+                $issue_nick = $nick;
+                $why = trim(preg_replace('/^suplad: (error: )?/m', '', $out));
+                if (str_starts_with($why, 'could not reach'))
+                    $error = t('Zgłoszenie nie poszło: nie mogę połączyć się z serwerem. Czy telefon ma internet?', 'The report did not go: the server cannot be reached. Is the phone online?');
+                elseif (str_starts_with($why, 'the logs are too big'))
+                    $error = t('Zgłoszenie nie poszło: dzienniki są za duże. Pobierz je przyciskiem wyżej i wrzuć na forum.', 'The report did not go: the logs are too big. Download them with the button above and post them on the forum.');
+                else
+                    $error = t('Zgłoszenie nie poszło: ', 'The report did not go: ') . $why;
+            }
+        }
     } elseif ($action === 'upload') {
         $up = $_FILES['backup'] ?? null;
         @mkdir($INCOMING, 0700, true);
@@ -377,7 +398,7 @@ $s = $signed ? state() : null;
     background: #F8F6F1; color: #22211F; border: 2px solid #22211F; border-radius: 3px; padding: 12px 16px; cursor: pointer; }
   button.main { background: #22211F; color: #F8F6F1; width: 100%; }
   button.link { border: 0; background: none; padding: 4px 0; font-weight: normal; }
-  input[type=email], input[type=password] { width: 100%; box-sizing: border-box; font: 16px monospace; padding: 12px;
+  input[type=email], input[type=password], input[type=text], textarea { width: 100%; box-sizing: border-box; font: 16px monospace; padding: 12px;
     border: 2px solid #22211F; border-radius: 3px; background: #F8F6F1; margin: 6px 0; }
   form { margin: 0; }
   .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
@@ -487,6 +508,21 @@ $s = $signed ? state() : null;
   <button name="action" value="logs"><?= t('Pobierz wszystkie dzienniki', 'Download all logs') ?></button></form>
 <p class="muted"><?= t('Pobrane dzienniki są bez adresów e-mail, można je wrzucić na forum.',
     'Downloaded logs have the e-mail addresses cut out, so they can go to the forum.') ?></p>
+
+<hr style="margin-top:28px">
+<div class="label" id="issue"><?= t('Zgłoś problem', 'Report a problem') ?></div>
+<?php if (!empty($issue)): ?>
+<p><?= t('Wysłane. Kod zgłoszenia:', 'Sent. The report code:') ?> <b><?= h($issue) ?></b></p>
+<p class="muted"><?= t('Wklej ten kod na forum SUPLA w wątku SuplaDroid, tam odpowiem.',
+    'Post this code on the SUPLA forum in the SuplaDroid thread, I answer there.') ?></p>
+<?php else: ?>
+<form method="post" action="/#issue"><input type="hidden" name="csrf" value="<?= $csrf ?>">
+  <textarea name="text" rows="4" maxlength="3000" placeholder="<?= t('Co nie działa? Od kiedy? Co już było sprawdzane?', 'What does not work? Since when, what have you tried?') ?>"><?= h($issue_text ?? '') ?></textarea>
+  <input type="text" name="nick" maxlength="40" value="<?= h($issue_nick ?? '') ?>" placeholder="<?= t('Nick na forum (nieobowiązkowo)', 'Forum nick (optional)') ?>">
+  <button name="action" value="issue"><?= t('Wyślij zgłoszenie', 'Send the report') ?></button></form>
+<p class="muted"><?= t('Opis i wszystkie dzienniki (bez adresów e-mail) idą na serwer autora SuplaDroid i leżą tam 90 dni. Dostaniesz kod do wklejenia na forum.',
+    'The description and all logs (without e-mail addresses) go to the SuplaDroid author\'s server and stay there for 90 days. You get a code to post on the forum.') ?></p>
+<?php endif ?>
 
 <script>
 const log = document.getElementById('log');

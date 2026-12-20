@@ -173,4 +173,19 @@
     <string name="password_failed">The password was not changed, the log says why.</string>
     <string name="charger_stuck_title">The phone is not charging</string>
     <string name="charger_stuck">The socket with the charger is on, but the battery has not risen for two hours. Turning the socket off and on three times did not help. Check the charger and the cable; pulling the plug out and back in often helps.</string>
+    <string name="issue_report">Report a problem</string>
+    <string name="issue_text">Something does not work? Describe it, and the description goes to me with all the logs. You get a code to post on the SUPLA forum.</string>
+    <string name="issue_hint">What does not work? Since when? What was already tried?</string>
+    <string name="issue_nick">Forum nick (optional)</string>
+    <string name="issue_what">The description and all server logs, without e-mail addresses, go to the SuplaDroid author\'s server (supladroid-issues.goral64.pl) and are deleted after 90 days.</string>
+    <string name="issue_empty">Describe first what does not work.</string>
+    <string name="issue_send">Send</string>
+    <string name="issue_busy">Packing the logs and sending…</string>
+    <string name="issue_sent">Sent, the report code is %1$s. Post it on the SUPLA forum in the SuplaDroid thread.</string>
+    <string name="issue_failed">The report did not go: %1$s</string>
+    <string name="issue_offline">The report did not go: the server cannot be reached. Is the phone online?</string>
+    <string name="issue_too_big">The report did not go: the logs are too big. Share them with "Share all logs" instead.</string>
+    <string name="issue_done_title">Report sent</string>
+    <string name="issue_done">The code is %1$s. Post it on the SUPLA forum in the SuplaDroid thread, I answer there.</string>
+    <string name="issue_copy">Copy the code</string>
 </resources>

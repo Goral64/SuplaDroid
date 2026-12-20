@@ -58,6 +58,10 @@ class MainActivity : Activity() {
     @Volatile private var backupBusy = false
     @Volatile private var logsBusy = false
     private var logsFailed = false
+    @Volatile private var issueBusy = false
+    /** The code of the last problem report sent, or why it did not go. */
+    private var issueCode = ""
+    private var issueError = ""
     private var backupNote = 0
     private var backupName = ""
 
@@ -754,6 +758,10 @@ class MainActivity : Activity() {
         content.addView(packLogs, Ui.lp(this, 10f))
         val logsText = Ui.body(this, getString(R.string.logs_text), Ui.MUTED)
         content.addView(logsText, Ui.lp(this, 8f))
+        val issueButton = Ui.quietButton(this, getString(R.string.issue_report)) { askIssue() }
+        content.addView(issueButton, Ui.lp(this, 12f))
+        val issueText = Ui.body(this, "", Ui.MUTED)
+        content.addView(issueText, Ui.lp(this, 8f))
         val log = logView()
         content.addView(log, Ui.lp(this, 12f))
 
@@ -798,6 +806,16 @@ class MainActivity : Activity() {
             packLogs.isEnabled = !logsBusy
             packLogs.alpha = if (packLogs.isEnabled) 1f else 0.4f
             logsText.text = getString(if (logsBusy) R.string.logs_busy else if (logsFailed) R.string.logs_failed else R.string.logs_text)
+            issueButton.isEnabled = !issueBusy
+            issueButton.alpha = if (issueButton.isEnabled) 1f else 0.4f
+            issueText.text = when {
+                issueBusy -> getString(R.string.issue_busy)
+                issueCode.isNotEmpty() -> getString(R.string.issue_sent, issueCode)
+                issueError.startsWith("could not reach") -> getString(R.string.issue_offline)
+                issueError.startsWith("the logs are too big") -> getString(R.string.issue_too_big)
+                issueError.isNotEmpty() -> getString(R.string.issue_failed, issueError)
+                else -> getString(R.string.issue_text)
+            }
             backup.isEnabled = !backupBusy && pendingBackup == null
             backup.alpha = if (backup.isEnabled) 1f else 0.4f
             backupText.text = if (backupBusy) getString(R.string.backup_busy)
@@ -1090,6 +1108,86 @@ class MainActivity : Activity() {
                     startActivity(Intent.createChooser(send, getString(R.string.logs_share)))
                 }
                 refresh?.invoke()
+            }
+        }.start()
+    }
+
+    /** A problem report: a description, a forum nick if the user wants, and every log, to the author's server. */
+    private fun askIssue() {
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val p = Ui.dp(this@MainActivity, 20f)
+            setPadding(p, p / 2, p, 0)
+        }
+        val text = Ui.field(this, getString(R.string.issue_hint)).apply {
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            isSingleLine = false
+            minLines = 4
+            maxLines = 8
+            gravity = android.view.Gravity.TOP or android.view.Gravity.START
+            filters = arrayOf(android.text.InputFilter.LengthFilter(3000))
+        }
+        val nick = Ui.field(this, getString(R.string.issue_nick)).apply {
+            inputType = android.text.InputType.TYPE_CLASS_TEXT
+            filters = arrayOf(android.text.InputFilter.LengthFilter(40))
+        }
+        val error = Ui.label(this, getString(R.string.issue_empty), Ui.SIGNAL).apply { visibility = View.GONE }
+        box.addView(text, Ui.lp(this, 0f))
+        box.addView(nick, Ui.lp(this, 12f))
+        box.addView(Ui.body(this, getString(R.string.issue_what), Ui.MUTED), Ui.lp(this, 10f))
+        box.addView(error, Ui.lp(this, 10f))
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle(R.string.issue_report)
+            .setView(android.widget.ScrollView(this).apply { addView(box) })
+            .setPositiveButton(R.string.issue_send, null)
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                if (text.text.isBlank()) {
+                    error.visibility = View.VISIBLE
+                    return@setOnClickListener
+                }
+                dialog.dismiss()
+                sendIssue(text.text.toString().trim(), nick.text.toString().trim())
+            }
+        }
+        dialog.show()
+    }
+
+    private fun sendIssue(text: String, nick: String) {
+        issueBusy = true
+        issueCode = ""
+        issueError = ""
+        refresh?.invoke()
+        Thread {
+            var code = ""
+            var problem = ""
+            try {
+                Shell.suplad(paths, listOf("issue", text) + (if (nick.isEmpty()) emptyList() else listOf(nick)), { line ->
+                    val time = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).format(java.util.Date())
+                    paths.appLog.appendText("$time $line\n")
+                    if (line.startsWith("suplad: problem report sent, code ")) code = line.substringAfterLast(' ').trim()
+                    else if (line.startsWith("suplad: error: ")) problem = line.removePrefix("suplad: error: ").trim()
+                })
+            } catch (e: Exception) {
+                problem = e.toString()
+            }
+            runOnUiThread {
+                issueBusy = false
+                issueCode = code
+                issueError = if (code.isEmpty()) problem.ifEmpty { "?" } else ""
+                refresh?.invoke()
+                if (code.isNotEmpty()) android.app.AlertDialog.Builder(this)
+                    .setTitle(R.string.issue_done_title)
+                    .setMessage(getString(R.string.issue_done, code))
+                    .setPositiveButton(R.string.issue_copy) { _, _ ->
+                        getSystemService(android.content.ClipboardManager::class.java)
+                            .setPrimaryClip(android.content.ClipData.newPlainText("SuplaDroid", code))
+                    }
+                    .setNegativeButton(android.R.string.ok, null)
+                    .show()
             }
         }.start()
     }

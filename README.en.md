@@ -24,7 +24,7 @@ so I am looking for testers.
    on your computer and log in.
 
 The server starts by itself after a phone restart. The app tells you about a new version and downloads
-it with one button; the data stays. "Open" next to the Cloud address opens it in the phone's browser, and the "More" menu has a new password for the account, the backup, the charger in a socket, the log (also all server logs in one file to send), the reports and a manual update check. Uninstalling the app removes everything, the database included.
+it with one button; the data stays. "Open" next to the Cloud address opens it in the phone's browser, and the "More" menu has a new password for the account, the backup, the charger in a socket, the log (also all server logs in one file to send, and a problem report), the reports and a manual update check. Uninstalling the app removes everything, the database included.
 
 The Cloud also shows a device called "SuplaDroid (host)", which is the phone itself: battery level,
 charging, battery temperature and free space. When less than 1 GB (or 5% of the storage) is left, the app
@@ -163,6 +163,7 @@ suplad start       # start
 suplad logs        # last supla-server log lines
 suplad logs stats  # hourly measurements (CPU, memory, services, battery)
 suplad logs pack   # all logs in one file, without e-mail addresses
+suplad issue "description" [nick]   # a problem report with the logs, answered with a code for the forum
 suplad backup      # database and settings to one file
 suplad restore F   # set up from a backup (SuplaDroid, or SuplaOS without a password)
 suplad password    # a new password for the account, when you forget the old one
@@ -205,6 +206,18 @@ itself and after how many minutes.
 It never holds the e-mail, passwords, IP addresses, device names or their identifiers. Reports go to my
 server (`supladroid.goral64.pl`); the receiver does not store the senders' addresses and deletes reports
 older than a year. Its code is in [`server/reports`](server/reports).
+
+## Reporting a problem
+
+When something does not work, the app (the "More" menu, the "Log" section) and the panel have "Report a
+problem". You describe what happens, add your forum nick if you like, and the description goes to me with
+all the server logs. You get a code like `SDR-4F2K` to post in the [thread on the SUPLA forum](https://forum.supla.org/viewtopic.php?t=19243),
+where I answer. In Termux the same is `suplad issue "description" [nick]`.
+
+A report goes only when you send it with the button. The e-mail addresses are cut out of the logs; device
+names and identifiers and home network addresses stay, as without them it is hard to find anything.
+Problem reports are kept on my server (`supladroid-issues.goral64.pl`, the same receiver as the anonymous reports) and deleted after 90 days. If you want one
+gone sooner, write on the forum with its code.
 
 ## Limitations
 

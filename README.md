@@ -23,7 +23,7 @@ telefonach, dlatego szukam chętnych do testów.
    na komputerze i zaloguj się.
 
 Serwer sam startuje po restarcie telefonu. O nowej wersji aplikacja powie sama i pobierze ją jednym
-przyciskiem, dane zostają. „Otwórz” przy adresie Clouda otwiera go w przeglądarce na telefonie, a w menu „Więcej” są nowe hasło do konta, kopia zapasowa, ładowarka w gniazdku, dziennik (także wszystkie dzienniki serwera w jednym pliku do wysłania), raporty i ręczne sprawdzenie aktualizacji.
+przyciskiem, dane zostają. „Otwórz” przy adresie Clouda otwiera go w przeglądarce na telefonie, a w menu „Więcej” są nowe hasło do konta, kopia zapasowa, ładowarka w gniazdku, dziennik (także wszystkie dzienniki serwera w jednym pliku do wysłania i zgłoszenie problemu), raporty i ręczne sprawdzenie aktualizacji.
 Odinstalowanie aplikacji usuwa wszystko, razem z bazą.
 
 W Cloudzie pojawia się też urządzenie „SuplaDroid (host)”, czyli sam telefon: poziom baterii, ładowanie,
@@ -160,6 +160,7 @@ suplad start       # uruchom
 suplad logs        # ostatnie wpisy z logu supla-server
 suplad logs stats  # pomiary zapisywane co godzinę (procesor, pamięć, usługi, bateria)
 suplad logs pack   # wszystkie dzienniki w jednym pliku, bez adresów e-mail
+suplad issue "opis" [nick]   # zgłoszenie problemu z dziennikami, w odpowiedzi kod na forum
 suplad backup      # kopia bazy i ustawień do jednego pliku
 suplad restore P   # przywróć z kopii (SuplaDroid albo SuplaOS bez hasła)
 suplad password    # nowe hasło do konta, gdy zapomnisz starego
@@ -200,6 +201,18 @@ aplikacja wysyła jeszcze jeden raport: z jakiej wersji, czy serwer wstał sam i
 Nigdy nie ma w nim e-maila, haseł, adresów IP, nazw urządzeń ani ich identyfikatorów. Raporty trafiają
 na mój serwer (`supladroid.goral64.pl`), odbiornik nie zapisuje adresów nadawców i kasuje raporty starsze
 niż rok. Jego kod jest w [`server/reports`](server/reports).
+
+## Zgłoszenie problemu
+
+Gdy coś nie działa, w aplikacji (menu „Więcej”, sekcja „Dziennik”) i w panelu jest „Zgłoś problem”.
+Opisujesz, co się dzieje, możesz podać nick z forum, a opis razem ze wszystkimi dziennikami serwera idzie
+do mnie. Dostajesz kod w rodzaju `SDR-4F2K`, który wklejasz w [wątku na forum SUPLA](https://forum.supla.org/viewtopic.php?t=19243),
+tam odpowiadam. W Termuksie to samo robi `suplad issue "opis" [nick]`.
+
+Zgłoszenie wysyłasz tylko sam, przyciskiem. Z dzienników wycinam adresy e-mail, zostają w nich za to nazwy
+i identyfikatory urządzeń oraz adresy z sieci domowej, bo bez nich trudno coś znaleźć. Zgłoszenia leżą na
+moim serwerze (`supladroid-issues.goral64.pl`, ten sam odbiornik co raporty) i są kasowane po 90 dniach. Jeśli chcesz, żeby zniknęło wcześniej, napisz
+na forum z jego kodem.
 
 ## Ograniczenia
 

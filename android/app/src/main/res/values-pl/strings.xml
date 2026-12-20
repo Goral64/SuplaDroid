@@ -172,4 +172,19 @@
     <string name="password_failed">Hasło nie zostało zmienione, przyczyna jest w logu.</string>
     <string name="charger_stuck_title">Telefon się nie ładuje</string>
     <string name="charger_stuck">Gniazdko z ładowarką jest włączone, ale bateria od dwóch godzin nie przybywa. Trzykrotne wyłączenie i włączenie gniazdka nie pomogło. Sprawdź ładowarkę i kabel; często pomaga wyjęcie i ponowne włożenie wtyczki.</string>
+    <string name="issue_report">Zgłoś problem</string>
+    <string name="issue_text">Coś nie działa? Opisz to, a opis trafi do mnie razem ze wszystkimi dziennikami. Dostaniesz kod do wklejenia na forum SUPLA.</string>
+    <string name="issue_hint">Co nie działa? Od kiedy? Co już było sprawdzane?</string>
+    <string name="issue_nick">Nick na forum (nieobowiązkowo)</string>
+    <string name="issue_what">Opis i wszystkie dzienniki serwera, bez adresów e-mail, idą na serwer autora SuplaDroid (supladroid-issues.goral64.pl) i są kasowane po 90 dniach.</string>
+    <string name="issue_empty">Opisz najpierw, co nie działa.</string>
+    <string name="issue_send">Wyślij</string>
+    <string name="issue_busy">Pakuję dzienniki i wysyłam…</string>
+    <string name="issue_sent">Wysłane, kod zgłoszenia: %1$s. Wklej go na forum SUPLA w wątku SuplaDroid.</string>
+    <string name="issue_failed">Zgłoszenie nie poszło: %1$s</string>
+    <string name="issue_offline">Zgłoszenie nie poszło: nie mogę połączyć się z serwerem. Czy telefon ma internet?</string>
+    <string name="issue_too_big">Zgłoszenie nie poszło: dzienniki są za duże. Udostępnij je przyciskiem „Udostępnij wszystkie dzienniki”.</string>
+    <string name="issue_done_title">Zgłoszenie wysłane</string>
+    <string name="issue_done">Kod: %1$s. Wklej go na forum SUPLA w wątku SuplaDroid, tam odpowiem.</string>
+    <string name="issue_copy">Kopiuj kod</string>
 </resources>
