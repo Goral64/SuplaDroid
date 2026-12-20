@@ -122,8 +122,12 @@
     <string name="update_text">Jest SuplaDroid %1$s (masz %2$s). Aktualizacja zachowuje dane, serwer sam wstaje po niej.</string>
     <string name="update_install">Pobierz i zainstaluj</string>
     <string name="update_protect">Android może ostrzec, że aplikacja jest nieznana albo nawet szkodliwa, bo nie pochodzi ze Sklepu Play. Wtedy wybierz „Więcej szczegółów” i „Zainstaluj mimo to” (albo „Zainstaluj bez skanowania”).</string>
-    <string name="update_downloading">Pobieram %1$s… Po pobraniu otworzy się instalator.</string>
+    <string name="update_downloading">Pobieram %1$s… Po pobraniu otworzy się instalator, a gdy ekran zgaśnie, przyjdzie powiadomienie.</string>
     <string name="update_failed">Nie udało się pobrać. Spróbuj później.</string>
+    <string name="update_ready">SuplaDroid %1$s jest pobrany. Dotknij „Zainstaluj”, aktualizacja zachowuje dane.</string>
+    <string name="update_install_ready">Zainstaluj</string>
+    <string name="update_ready_title">SuplaDroid %1$s jest pobrany</string>
+    <string name="update_ready_tap">Dotknij, żeby zainstalować aktualizację.</string>
     <string name="reports_title">Anonimowe raporty</string>
     <string name="reports_tick">Wysyłaj anonimowe raporty</string>
     <string name="reports_what">Raz dziennie, po aktualizacji i gdy zakładanie serwera się nie uda: model telefonu, Android, pamięć, które usługi działają i ile jest urządzeń. Nigdy e-mail, hasła, adresy ani nazwy urządzeń. Dzięki nim widzę, na jakich telefonach SuplaDroid działa i gdzie się sypie. Domyślnie wyłączone, można zmienić później.</string>

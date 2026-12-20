@@ -58,7 +58,6 @@ class MainActivity : Activity() {
     @Volatile private var backupBusy = false
     @Volatile private var logsBusy = false
     private var logsFailed = false
-    private var updateFailed = false
     private var backupNote = 0
     private var backupName = ""
 
@@ -616,8 +615,8 @@ class MainActivity : Activity() {
         update.addView(updateText, Ui.lp(this, 8f))
         val updateButton = Ui.button(this, getString(R.string.update_install)) {
             val release = Updater.available ?: return@button
-            Updater.downloadAndInstall(this, release) { runOnUiThread { updateFailed = true; refresh?.invoke() } }
-            updateFailed = false
+            if (Updater.download(this) == Updater.Download.READY) Updater.install(this)
+            else Updater.downloadAndInstall(this, release)
             refresh?.invoke()
         }
         update.addView(updateButton, Ui.lp(this, 14f))
@@ -627,12 +626,16 @@ class MainActivity : Activity() {
             val release = Updater.available
             update.visibility = if (release != null) View.VISIBLE else View.GONE
             if (release != null) {
-                updateText.text = when {
-                    updateFailed -> getString(R.string.update_failed)
-                    Updater.downloading -> getString(R.string.update_downloading, release.version)
+                val download = Updater.download(this)
+                updateText.text = when (download) {
+                    Updater.Download.FAILED -> getString(R.string.update_failed)
+                    Updater.Download.RUNNING -> getString(R.string.update_downloading, release.version)
+                    Updater.Download.READY -> getString(R.string.update_ready, release.version)
                     else -> getString(R.string.update_text, release.version, Updater.installedVersion(this))
                 }
-                updateButton.isEnabled = !Updater.downloading
+                updateButton.text = getString(
+                    if (download == Updater.Download.READY) R.string.update_install_ready else R.string.update_install).uppercase()
+                updateButton.isEnabled = download != Updater.Download.RUNNING
                 updateButton.alpha = if (updateButton.isEnabled) 1f else 0.4f
             }
         }
