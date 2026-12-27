@@ -244,6 +244,10 @@ Przepisy są w `packages/`: MariaDB 11.8, libpqxx, supla-core (z kilkoma małymi
 i sama paczka `supladroid` ze skryptem `suplad`. Przepis na MariaDB to przerobiony przepis z
 termux-packages, cofnięty do wersji 11.8.
 
+## Wsparcie
+
+Jeśli projekt Ci się przydał, możesz [postawić mi kawę](https://buycoffee.to/goral64).
+
 ## Licencja
 
 GPL-3.0, patrz [LICENSE](LICENSE). SUPLA Cloud i supla-core mają własne licencje (GPL-2.0 lub nowsza).
