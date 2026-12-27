@@ -11,7 +11,7 @@ so I am looking for testers.
 
 ## The app (APK)
 
-1. On the phone, download [SuplaDroid-0.4.1.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.4.1/SuplaDroid-0.4.1.apk).
+1. On the phone, download [SuplaDroid-0.5.0.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.5.0/SuplaDroid-0.5.0.apk).
 2. Open the downloaded file. Android asks whether the browser may install apps. Allow it and go back to
    the installation. If Play Protect warns you, choose "Install anyway". A message that the app is not
    compatible with the phone means a 32-bit Android or an Android older than 7: SuplaDroid will not run
