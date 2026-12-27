@@ -54,7 +54,7 @@ class ServerService : Service() {
         private const val CHARGER_ID = 3
         private const val PREFS = "server"
         // Mobile data and VPN interfaces: their addresses are not reachable from the home network.
-        private val MOBILE_INTERFACE = Regex("^(rmnet|ccmni|pdp|v4-|clat|dummy|tun|ppp|seth|radio|epdg|p2p|umts).*")
+        private val MOBILE_INTERFACE = Regex("^(rmnet|ccmni|pdp|v4-|clat|dummy|tun|ppp|seth|radio|epdg|umts).*")
 
         enum class State { STOPPED, STARTING, RUNNING, FAILED, STOPPING }
 
@@ -72,9 +72,11 @@ class ServerService : Service() {
             }
             // With the phone's own hotspot on, the active network is mobile data, whose address nobody
             // at home can reach. The hotspot is a local interface of its own (ap0, swlan0, wlan1...).
+            // Apps like NetShare make a Wi-Fi Direct group instead (p2p0, p2p-wlan0-0): taken last.
             return try {
                 java.net.NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
                     .filter { it.isUp && !it.isLoopback && !MOBILE_INTERFACE.matches(it.name) }
+                    .sortedBy { it.name.startsWith("p2p") }
                     .flatMap { it.inetAddresses.toList() }
                     .firstOrNull { it is Inet4Address && it.isSiteLocalAddress }?.hostAddress
             } catch (_: Exception) {
