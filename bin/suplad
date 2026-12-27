@@ -5,10 +5,9 @@
 set -u
 
 SDR_VERSION="@SDR_VERSION@"
-CLOUD_VERSION="v26.11.02"
-CLOUD_SHA1="fd74071d2979247f491bd786d1de2706140a28df"
+CLOUD_VERSION="v26.12"
+CLOUD_SHA1="1035973298cf0539b7bcde5a02cebdeaa6bc6dba"
 CLOUD_URL="https://github.com/SUPLA/supla-cloud/releases/download/$CLOUD_VERSION/supla-cloud-$CLOUD_VERSION.tar.gz"
-DB_VERSION="mariadb-11.8.10"
 
 PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
 SDR="$PREFIX/var/lib/supladroid"
@@ -76,7 +75,6 @@ DATABASE_PORT=3306
 DATABASE_NAME=supla
 DATABASE_USER=supla
 DATABASE_PASSWORD=$DB_PASSWORD
-DATABASE_VERSION=$DB_VERSION
 DATABASE_TSDB_URL=
 DATABASE_FOR_LOGS=mariadb
 SUPLA_HOST_ADDRESS=$ip:$HTTP_PORT
@@ -509,6 +507,14 @@ sync_ip() {
 	echo "$ip" > "$CONF/ip"
 	rm -rf "$CLOUD/var/cache/"*
 	console cache:warmup --no-interaction >/dev/null || msg "warning: cache:warmup failed"
+	# supla-server reads its settings only when it starts, and the app loads charts from the address
+	# it got from supla-server. start_services, called next, starts it again.
+	if is_running "supla-server -c $CONF"; then
+		pkill -f "supla-server -c $CONF"
+		local i
+		for i in $(seq 10); do is_running "supla-server -c $CONF" || break; sleep 1; done
+	fi
+	return 0
 }
 
 start_db() {
@@ -672,8 +678,44 @@ supervise() {
 	done
 }
 
-# After an app update the Cloud is a fresh copy: settings, socket path and the database
-# migrations of the new version.
+# Version of the Cloud the database belongs to. Before 0.5.0 it was not written down, and it was
+# always the same.
+installed_cloud() { cat "$CONF/cloud-version" 2>/dev/null || echo "v26.11.02"; }
+
+download_cloud() {
+	msg "downloading SUPLA Cloud $CLOUD_VERSION"
+	mkdir -p "$SDR/tmp" "$1"
+	curl -fL --progress-bar -o "$SDR/tmp/cloud.tar.gz" "$CLOUD_URL" || die "download failed"
+	echo "$CLOUD_SHA1  $SDR/tmp/cloud.tar.gz" | sha1sum -c --quiet || die "checksum mismatch"
+	tar xzf "$SDR/tmp/cloud.tar.gz" -C "$1" || die "unpacking failed"
+	rm -f "$SDR/tmp/cloud.tar.gz"
+}
+
+# The Termux packages come without the Cloud, so after an update suplad gets the new one itself.
+# The old one works until the new one is ready. Its logs stay.
+update_cloud() {
+	local new="$SDR/tmp/cloud"
+	rm -rf "$new"
+	download_cloud "$new"
+	cmd_stop
+	if [ -d "$CLOUD/var/log" ]; then
+		rm -rf "$new/var/log"
+		mkdir -p "$new/var"
+		mv "$CLOUD/var/log" "$new/var/log"
+	fi
+	rm -rf "$CLOUD"
+	mv "$new" "$CLOUD" || die "could not move the new Cloud in place"
+}
+
+# Replaces the database with the dump on standard input.
+load_database() {
+	mariadb -u root -e "DROP DATABASE IF EXISTS supla;
+		CREATE DATABASE supla CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;" || return 1
+	# Procedures, triggers and views keep their owner: supla@% in SuplaOS, a user that does not exist
+	# here. Without it they belong to root, which loads them. Only lines of definitions are touched.
+	sed -E '/^(\/\*!|CREATE)/ s/DEFINER=`[^`]*`@`[^`]*`//g' | mariadb -u root supla
+}
+
 # Small fixes in the Cloud files, made again at every start (a Cloud update brings fresh files).
 fix_cloud() {
 	# This server is not registered at autodiscover.supla.org, which answers {"error": "Forbidden."}:
@@ -686,19 +728,43 @@ fix_cloud() {
 		"$CLOUD/vendor/symfony/error-handler/ErrorHandler.php" 2>/dev/null || true
 }
 
+# After an update the Cloud is a fresh copy: settings, socket path and the database migrations of
+# the new version. A backup from just before stays until the next update of the Cloud.
 refresh_cloud() {
+	local from backup="$SDR/before-update.tar.gz"
+	from=$(installed_cloud)
 	msg "preparing the new Cloud files"
 	sed_i "s|supla.server_socket: .*|supla.server_socket: $SOCKET|" "$CLOUD/config/packages/supla.yaml"
 	write_web_conf
 	write_cloud_env "$(local_ip)"
 	rm -f "$CONF/ip"
-	console supla:initialize || die "supla:initialize failed"
+	if [ "$from" != "$CLOUD_VERSION" ]; then
+		msg "updating the Cloud from $from to $CLOUD_VERSION"
+		rm -f "$backup"
+		(CLOUD_VERSION=$from; cmd_backup "$backup") || msg "warning: no backup before the update"
+	fi
+	if ! console supla:initialize; then
+		# Without this file the next start tries again, on the database as it was.
+		rm -f "$CLOUD/.env.local"
+		if [ "$from" != "$CLOUD_VERSION" ] && [ -f "$backup" ]; then
+			if tar xzOf "$backup" dumps/supla.sql | load_database; then
+				msg "the database is back as it was before the update"
+			else
+				# The next try makes its own backup; this one is the good one.
+				mv "$backup" "$SDR/before-update-good.tar.gz"
+			fi
+		fi
+		die "supla:initialize failed"
+	fi
+	echo "$CLOUD_VERSION" > "$CONF/cloud-version"
 }
 
 cmd_start() {
 	load_secrets
 	# Installs from before setup-done existed were set up completely.
 	[ -f "$CONF/setup-done" ] || touch "$CONF/setup-done"
+	# Only in Termux: the app brings its own Cloud, without .env.local.
+	[ -f "$CLOUD/.env.local" ] && [ "$(installed_cloud)" != "$CLOUD_VERSION" ] && update_cloud
 	# In the app, the app itself holds the wake lock.
 	[ -z "${SUPLADROID_APP:-}" ] && command -v termux-wake-lock >/dev/null && termux-wake-lock
 	mkdir -p "$LOG" "$RUN"
@@ -936,7 +1002,11 @@ cmd_setup() {
 	fi
 	# setup-done is written at the very end, so a setup that broke off runs again.
 	if [ -f "$CONF/setup-done" ] && [ "${1:-}" != "--force" ]; then
-		msg "already configured. Start with: suplad start"
+		if [ "$(installed_cloud)" != "$CLOUD_VERSION" ]; then
+			cmd_start
+		else
+			msg "already configured. Start with: suplad start"
+		fi
 		return 0
 	fi
 	mkdir -p "$CONF/ssl" "$LOG" "$RUN" "$SDR/tmp"
@@ -968,12 +1038,7 @@ cmd_setup() {
 	fi
 
 	if [ ! -f "$CLOUD/bin/console" ]; then
-		msg "downloading SUPLA Cloud $CLOUD_VERSION"
-		curl -fL --progress-bar -o "$SDR/tmp/cloud.tar.gz" "$CLOUD_URL" || die "download failed"
-		echo "$CLOUD_SHA1  $SDR/tmp/cloud.tar.gz" | sha1sum -c --quiet || die "checksum mismatch"
-		mkdir -p "$CLOUD"
-		tar xzf "$SDR/tmp/cloud.tar.gz" -C "$CLOUD" || die "unpacking failed"
-		rm -f "$SDR/tmp/cloud.tar.gz"
+		download_cloud "$CLOUD"
 	fi
 	# The Cloud has the supla-server socket path hard-coded.
 	sed_i "s|supla.server_socket: .*|supla.server_socket: $SOCKET|" "$CLOUD/config/packages/supla.yaml"
@@ -1008,12 +1073,7 @@ FLUSH PRIVILEGES;
 EOF
 	if [ -n "${RESTORE_DIR:-}" ]; then
 		msg "restoring the database from the backup"
-		mariadb -u root -e "DROP DATABASE IF EXISTS supla;
-			CREATE DATABASE supla CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;" || die "could not empty the database"
-		# Procedures, triggers and views keep their owner: supla@% in SuplaOS, a user that does not exist
-		# here. Without it they belong to root, which loads them. Only lines of definitions are touched.
-		sed -E '/^(\/\*!|CREATE)/ s/DEFINER=`[^`]*`@`[^`]*`//g' "$RESTORE_DIR/dumps/supla.sql" | mariadb -u root supla \
-			|| die "could not load the database from the backup"
+		load_database < "$RESTORE_DIR/dumps/supla.sql" || die "could not load the database from the backup"
 		if [ -z "${USER_EMAIL:-}" ]; then
 			USER_EMAIL=$(mariadb -u root -N supla -e "SELECT email FROM supla_user ORDER BY id LIMIT 1")
 			[ -n "$USER_EMAIL" ] || die "no account in the backup"
@@ -1025,6 +1085,7 @@ EOF
 	rm -rf "$CLOUD/var/cache/"*
 	console supla:initialize || die "supla:initialize failed"
 	console cache:warmup >/dev/null || die "cache:warmup failed"
+	echo "$CLOUD_VERSION" > "$CONF/cloud-version"
 	if [ -z "${RESTORE_DIR:-}" ]; then
 		console supla:user:create --if-not-exists "$ACCOUNT_EMAIL" "$ACCOUNT_PASSWORD" || die "could not create the account"
 	fi
