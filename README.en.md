@@ -14,10 +14,10 @@ so I am looking for testers.
 1. On the phone, download [SuplaDroid-0.5.0.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.5.0/SuplaDroid-0.5.0.apk).
 2. Open the downloaded file. Android asks whether the browser may install apps. Allow it and go back to
    the installation. If Play Protect warns you, choose "Install anyway". A message that the app is not
-   compatible with the phone means a 32-bit Android or an Android older than 7: SuplaDroid will not run
-   on that phone. Nor will it run on Android on a PC (Windows, emulators): the server programs are for ARM
-   processors only.
-3. Start SuplaDroid. The first screen shows whether the phone is up to it (RAM and free space). Then you
+   compatible with the phone means an Android older than 7: SuplaDroid will not run on that phone. Nor will
+   it work on a 32-bit Android (common on TVs) or on a PC (Windows, emulators), although the app itself
+   installs there: the server programs are for 64-bit ARM only.
+3. Start SuplaDroid. The first screen shows whether the phone is up to it (Android, RAM and free space). Then you
    enter the e-mail and password for the account, allow background work, and the app sets up the server.
    That takes 1-3 minutes.
 4. At the end you see the phone and Cloud address, e.g. `http://192.168.1.50:8080`. Open it in a browser

@@ -14,10 +14,10 @@ telefonach, dlatego szukam chętnych do testów.
 1. Na telefonie pobierz [SuplaDroid-0.5.0.apk](https://github.com/Goral64/SuplaDroid/releases/download/v0.5.0/SuplaDroid-0.5.0.apk).
 2. Otwórz pobrany plik. Android zapyta, czy pozwolić przeglądarce instalować aplikacje. Zezwól i wróć do
    instalacji. Jeśli pojawi się ostrzeżenie Play Protect, wybierz „Zainstaluj mimo to”. Komunikat, że
-   aplikacja nie jest zgodna z telefonem, oznacza 32-bitowego Androida albo Androida starszego niż 7: na
-   takim telefonie SuplaDroid nie ruszy. Nie ruszy też Android na komputerze (Windows, emulatory), bo
-   programy serwera są tylko na procesory ARM.
-3. Uruchom SuplaDroid. Pierwszy ekran pokazuje, czy telefon się nada (RAM i wolne miejsce). Dalej podajesz
+   aplikacja nie jest zgodna z telefonem, oznacza Androida starszego niż 7: na takim telefonie SuplaDroid nie ruszy.
+   Nie zadziała też na 32-bitowym Androidzie (częsty w telewizorach) ani na komputerze (Windows,
+   emulatory), choć sama aplikacja się tam zainstaluje: programy serwera są tylko na 64-bitowy ARM.
+3. Uruchom SuplaDroid. Pierwszy ekran pokazuje, czy telefon się nada (Android, RAM i wolne miejsce). Dalej podajesz
    e-mail i hasło do konta, zezwalasz na pracę w tle i aplikacja zakłada serwer. Trwa to 1–3 minuty.
 4. Na końcu zobaczysz adres telefonu i Clouda, np. `http://192.168.1.50:8080`. Otwórz go w przeglądarce
    na komputerze i zaloguj się.

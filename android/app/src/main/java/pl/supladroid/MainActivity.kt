@@ -202,7 +202,7 @@ class MainActivity : Activity() {
 
     /**
      * Whether this phone can carry the server, the same limits as check.sh in the Termux version.
-     * Android 7+ and 64-bit need no check: the app would not have installed otherwise.
+     * Android 7+ needs no check: the app would not have installed otherwise.
      */
     private fun phoneCheck(): View {
         val plate = Ui.plate(this)
@@ -219,10 +219,15 @@ class MainActivity : Activity() {
             plate.addView(row, Ui.lp(this, 12f))
         }
         // Android on a PC (Windows, emulators) runs ARM apps through a translator: the app opens,
-        // but the server programs are ARM and do not start there.
-        val arm = Build.SUPPORTED_ABIS.firstOrNull() == "arm64-v8a"
-        if (arm) line(Ui.Lamp.ON, getString(R.string.phone_android, Build.VERSION.RELEASE))
-        else line(Ui.Lamp.BAD, getString(R.string.phone_x86, Build.VERSION.RELEASE))
+        // but the server programs are ARM and do not start there. A 32-bit Android, common on TVs even
+        // with a 64-bit processor, installs the app too and cannot start them either.
+        val abi = Build.SUPPORTED_ABIS.firstOrNull() ?: ""
+        val arm = abi == "arm64-v8a"
+        when {
+            arm -> line(Ui.Lamp.ON, getString(R.string.phone_android, Build.VERSION.RELEASE))
+            abi.startsWith("x86") -> line(Ui.Lamp.BAD, getString(R.string.phone_x86, Build.VERSION.RELEASE))
+            else -> line(Ui.Lamp.BAD, getString(R.string.phone_32bit, Build.VERSION.RELEASE))
+        }
 
         val memory = ActivityManager.MemoryInfo()
         getSystemService(ActivityManager::class.java).getMemoryInfo(memory)
@@ -244,7 +249,7 @@ class MainActivity : Activity() {
             freeMb >= 1000 -> line(Ui.Lamp.BUSY, getString(R.string.phone_space_low, free))
             else -> line(Ui.Lamp.BAD, getString(R.string.phone_space_bad, free))
         }
-        // On x86 the line above already says it all; "you can still try" would not be true.
+        // On x86 and 32-bit the line above already says it all; "you can still try" would not be true.
         if (bad && arm) {
             plate.addView(Ui.rule(this), Ui.ruleLp(this, 12f))
             plate.addView(Ui.body(this, getString(R.string.phone_bad), Ui.BAD), Ui.lp(this, 12f))
