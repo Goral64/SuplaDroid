@@ -38,12 +38,14 @@ class ServerService : Service() {
         /** A backup file to set up from, instead of a new account. */
         const val EXTRA_RESTORE = "restore"
         const val EXTRA_BOOT = "boot"
-        /** What started the server, for the report after an update: update, boot, open or button. */
+        /** What started the server, for the reports: setup, restore, update, boot, open or button. */
         const val EXTRA_REASON = "reason"
 
         /** When the server came up, and whether a phone restart started it: for the reports. */
         @Volatile var startedAt = 0L
         @Volatile var bootStart = false
+        /** One of the [EXTRA_REASON] values, or "system" when Android closed the app and brought it back. */
+        @Volatile var startReason: String? = null
         /** A backup is being restored over a working server (from "More"), and how the last one went. */
         @Volatile var restoring = false
         @Volatile var restoreNote = 0
@@ -95,7 +97,6 @@ class ServerService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
     @Volatile private var busy = false
-    private var startReason: String? = null
     @Volatile private var running = false
     @Volatile private var stopping = false
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
@@ -135,7 +136,8 @@ class ServerService : Service() {
             ACTION_STOP -> stop()
             else -> {
                 bootStart = intent?.getBooleanExtra(EXTRA_BOOT, false) ?: false
-                startReason = intent?.getStringExtra(EXTRA_REASON)
+                // START_STICKY: after closing the app Android starts the service again without an intent.
+                startReason = if (intent == null) "system" else intent.getStringExtra(EXTRA_REASON) ?: "other"
                 start(intent?.getStringExtra(EXTRA_EMAIL), intent?.getStringExtra(EXTRA_PASSWORD),
                     intent?.getStringExtra(EXTRA_RESTORE))
             }
@@ -291,14 +293,14 @@ class ServerService : Service() {
         }
     }
 
-    /** After an update: from which version, and whether the server came up by itself or only when the app
-     *  was opened (some phones never tell the app it was replaced), with the minutes since the install. */
+    /** After an update: from which version, with the minutes since the install. "start" in every report says
+     *  whether the server came up by itself or only when the app was opened (some phones never tell the app
+     *  it was replaced). */
     private fun reportUpdate() {
         @Suppress("DEPRECATION")
         val installed = packageManager.getPackageInfo(packageName, 0).lastUpdateTime
         val extra = mapOf(
             "from" to getSharedPreferences(PREFS, MODE_PRIVATE).getString("version", null),
-            "start" to (startReason ?: "other"),
             "start_minutes" to ((System.currentTimeMillis() - installed) / 60_000).toInt())
         Thread { Reports.send(this, paths, "updated", extra) }.start()
     }

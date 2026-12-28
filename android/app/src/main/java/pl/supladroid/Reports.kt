@@ -57,6 +57,7 @@ object Reports {
         json.put("battery_exempt", context.getSystemService(PowerManager::class.java)
             .isIgnoringBatteryOptimizations(context.packageName))
         json.put("boot_start", ServerService.bootStart)
+        ServerService.startReason?.let { json.put("start", it) }
         if (ServerService.startedAt > 0) json.put("uptime_h", ((System.currentTimeMillis() - ServerService.startedAt) / 3_600_000).toInt())
         if (paths.configured) {
             val out = StringBuilder()

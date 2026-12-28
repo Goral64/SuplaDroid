@@ -198,7 +198,8 @@ go out. The reports help me see which phones SuplaDroid runs on and where it tri
 
 A report holds: a random number for the installation (to tell phones apart, not people), the app and Cloud
 versions, the phone maker and model, the Android version, RAM, free space, whether background work is
-allowed, which services run, for how many hours, and the number of devices, channels and client apps.
+allowed, which services run, for how many hours and what started the server (e.g. the button, a phone restart
+or Android itself after closing the app), and the number of devices, channels and client apps.
 When setting up fails, it adds the stage and the last lines of the log, with IP addresses and e-mails cut
 out. After an update the app sends one more report: from which version, and whether the server came up by
 itself and after how many minutes.

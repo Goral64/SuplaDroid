@@ -194,7 +194,8 @@ który pójdzie. Raporty pomagają mi zobaczyć, na jakich telefonach SuplaDroid
 
 W raporcie jest: losowy numer instalacji (żeby odróżnić telefony, nie ludzi), wersja aplikacji i Clouda,
 producent i model telefonu, wersja Androida, RAM, wolne miejsce, zgoda na pracę w tle, które usługi
-działają, od ilu godzin, liczba urządzeń, kanałów i aplikacji klienckich. Gdy zakładanie serwera się nie
+działają, od ilu godzin i co uruchomiło serwer (np. przycisk, restart telefonu albo sam Android po zamknięciu
+aplikacji), liczba urządzeń, kanałów i aplikacji klienckich. Gdy zakładanie serwera się nie
 uda, dochodzi etap i ostatnie linie dziennika, z wyciętymi adresami IP i e-mailami. Po aktualizacji
 aplikacja wysyła jeszcze jeden raport: z jakiej wersji, czy serwer wstał sam i po ilu minutach.
 

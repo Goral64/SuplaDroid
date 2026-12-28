@@ -372,7 +372,7 @@ class MainActivity : Activity() {
         content.addView(Ui.spacer(this, 0f), LinearLayout.LayoutParams(1, 0, 1f))
         content.addView(Ui.button(this, getString(R.string.install)) {
             logStart = if (paths.appLog.exists()) paths.appLog.length() else 0L
-            startServer(email, password, restoreFile)
+            startServer(email, password, restoreFile, reason = "setup")
             show(Screen.PROGRESS)
         }, Ui.lp(this, 24f))
     }
@@ -406,10 +406,10 @@ class MainActivity : Activity() {
         content.addView(log, Ui.lp(this, 16f))
         val retry = Ui.button(this, getString(R.string.try_again)) {
             when {
-                paths.configured -> startServer(null, null)
+                paths.configured -> startServer(null, null, reason = "setup")
                 restoreFile?.exists() == true || (email.isNotEmpty() && password.isNotEmpty()) -> {
                     logStart = if (paths.appLog.exists()) paths.appLog.length() else 0L
-                    startServer(email, password, restoreFile?.takeIf { it.exists() })
+                    startServer(email, password, restoreFile?.takeIf { it.exists() }, reason = "setup")
                     show(Screen.PROGRESS)
                 }
                 else -> show(Screen.ACCOUNT)
